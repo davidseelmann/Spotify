@@ -16,7 +16,8 @@
     "playlist-read-private",
     "playlist-read-collaborative",
     "user-library-read",
-    "user-top-read"
+    "user-top-read",
+    "user-read-recently-played"
   ];
   const WRITE_SCOPE = "playlist-modify-private";
 
@@ -28,11 +29,13 @@
   const MAX_HISTORY = 500;
   const MAX_UNDO = 30;
   const MAX_TRACKS_PER_LOAD = 500;
+  const MAX_HISTORY_LIKED_TRACKS = 1000;
 
   // =========================================================
   // DEMO LIBRARY & WEB AUDIO PREVIEW SYNTH
   // =========================================================
   const DEMO_POOLS = {
+    __demo_all_history__: "All History (24 tracks)",
     __demo_all__: "All Demo Classics (20 tracks)",
     __demo_electronic__: "Electronic & Synthwave (8 tracks)",
     __demo_indie__: "Indie, Rock & Soul (12 tracks)"
@@ -898,7 +901,9 @@
 
     const select = document.getElementById("sourceSelect");
     select.innerHTML = `
+      <option value="__all_history__">All History (As Far Back)</option>
       <option value="__liked__">Liked Songs</option>
+      <option value="__recently_played__">Recently Played (Last 50)</option>
       <option value="__top_short__">Top Tracks (Last 4 Weeks)</option>
       <option value="__top_medium__">Top Tracks (Last 6 Months)</option>
       <option value="__top_long__">Top Tracks (All Time)</option>
@@ -997,15 +1002,95 @@
     nextMatch();
   }
 
+  async function fetchLikedTracks(maxTracks = MAX_TRACKS_PER_LOAD, label = "Liked Songs") {
+    const out = [];
+    let url = "https://api.spotify.com/v1/me/tracks?limit=50";
+    let pages = 0;
+    const maxPages = Math.ceil(maxTracks / 50);
+    while (url && out.length < maxTracks && pages < maxPages) {
+      const data = await spotifyFetch(url);
+      for (const entry of data.items || []) {
+        if (entry?.track?.id) out.push(entry.track);
+      }
+      showStatus(`Loading ${label}... (${out.length} tracks)`);
+      url = data.next;
+      pages++;
+    }
+    return out;
+  }
+
+  async function fetchRecentlyPlayedTracks() {
+    const data = await spotifyFetch("https://api.spotify.com/v1/me/player/recently-played?limit=50");
+    return (data.items || []).map(entry => entry?.track).filter(t => t?.id);
+  }
+
+  async function fetchAllListeningHistory() {
+    const combined = [];
+    const seen = new Set();
+    const notes = [];
+
+    const pushUnique = arr => {
+      let added = 0;
+      for (const t of arr) {
+        if (t?.id && !seen.has(t.id)) {
+          seen.add(t.id);
+          combined.push(t);
+          added++;
+        }
+      }
+      return added;
+    };
+
+    // 1. Top Tracks across all 3 time windows (long_term reaches back years)
+    for (const [range, label] of [
+      ["long_term", "All-Time Top"],
+      ["medium_term", "6-Month Top"],
+      ["short_term", "4-Week Top"]
+    ]) {
+      try {
+        showStatus(`Scanning history: ${label}... (${combined.length} unique)`);
+        const data = await spotifyFetch(`https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=${range}`);
+        const added = pushUnique(data.items || []);
+        if (added) notes.push(`${label} +${added}`);
+      } catch {
+        // Continue gathering from remaining sources
+      }
+    }
+
+    // 2. Recently Played (last 50 tracks; requires user-read-recently-played scope)
+    let needsReconnectForRecent = false;
+    try {
+      showStatus(`Scanning history: Recently Played... (${combined.length} unique)`);
+      const recent = await fetchRecentlyPlayedTracks();
+      const added = pushUnique(recent);
+      if (added) notes.push(`Recent +${added}`);
+    } catch {
+      needsReconnectForRecent = true;
+    }
+
+    // 3. Liked Songs (paginated as far back as possible, up to MAX_HISTORY_LIKED_TRACKS)
+    try {
+      const liked = await fetchLikedTracks(MAX_HISTORY_LIKED_TRACKS, "All History · Liked Songs");
+      const added = pushUnique(liked);
+      if (added) notes.push(`Liked +${added}`);
+    } catch {
+      // Keep whatever was already collected
+    }
+
+    return { tracks: combined, notes, needsReconnectForRecent };
+  }
+
   async function loadSelectedPool(append = false) {
     const source = document.getElementById("sourceSelect").value;
 
     if (isDemoMode) {
-      const subset = source === "__demo_electronic__"
-        ? DEMO_TRACKS.filter(t => t.pool === "electronic")
-        : source === "__demo_indie__"
-          ? DEMO_TRACKS.filter(t => t.pool === "indie")
-          : DEMO_TRACKS;
+      const subset = source === "__demo_all_history__"
+        ? [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS]
+        : source === "__demo_electronic__"
+          ? DEMO_TRACKS.filter(t => t.pool === "electronic")
+          : source === "__demo_indie__"
+            ? DEMO_TRACKS.filter(t => t.pool === "indie")
+            : DEMO_TRACKS;
       const tracks = subset.map(t => ({ ...t, isDemo: true, type: "track" }));
       ingestTracksIntoPool(tracks, append);
       return;
@@ -1015,18 +1100,23 @@
     const tracks = [];
 
     try {
-      if (source === "__liked__") {
-        let url = "https://api.spotify.com/v1/me/tracks?limit=50";
-        let pages = 0;
-        while (url && tracks.length < MAX_TRACKS_PER_LOAD && pages < 10) {
-          const data = await spotifyFetch(url);
-          for (const entry of data.items || []) {
-            if (entry?.track?.id) tracks.push(entry.track);
-          }
-          showStatus(`Loading Liked Songs... (${tracks.length} found)`);
-          url = data.next;
-          pages++;
+      if (source === "__all_history__") {
+        const result = await fetchAllListeningHistory();
+        if (result.tracks.length === 0) {
+          showStatus("No listening history tracks could be loaded from Spotify.", true);
+          return;
         }
+        ingestTracksIntoPool(result.tracks, append);
+        const summary = result.notes.length ? ` (${result.notes.join(", ")})` : "";
+        const hint = result.needsReconnectForRecent ? " Log out & reconnect to include Recently Played." : "";
+        showStatus(`Loaded ${activePool.length} songs from your history${summary}.${hint}`, false, true);
+        return;
+      } else if (source === "__recently_played__") {
+        const recent = await fetchRecentlyPlayedTracks();
+        tracks.push(...recent);
+      } else if (source === "__liked__") {
+        const liked = await fetchLikedTracks(MAX_TRACKS_PER_LOAD, "Liked Songs");
+        tracks.push(...liked);
       } else if (source.startsWith("__top_")) {
         const range = source.replace("__top_", "").replace("__", "") + "_term";
         const data = await spotifyFetch(`https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=${range}`);
