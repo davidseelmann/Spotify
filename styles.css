@@ -1453,3 +1453,523 @@ tbody tr:hover td {
   gap: 8px;
   margin-top: 6px;
 }
+
+/* =========================================================
+   Mobile-First Thumb Nav, Declutter & One-Finger UX Layer
+   ========================================================= */
+
+button, .btn, .tab-btn, .subnav-btn, .seg-btn, .toggle-chip, select, input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand-text {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mode-badge {
+  margin-left: 0;
+}
+
+/* Nav tab icons (hidden on desktop, prominent in mobile bottom bar) */
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tab-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 769px) {
+  .tab-icon {
+    width: 15px;
+    height: 15px;
+    opacity: 0.78;
+  }
+}
+
+/* Cleaner, collapsible Pool Toolbar */
+.toolbar-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pool-select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+.toolbar-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.options-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.drawer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#togglePoolOptionsBtn[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* Unified Rankings Category Switcher */
+.rankings-subnav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 14px;
+}
+
+.subnav-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 10px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.subnav-btn.active {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: var(--highlight-top);
+}
+
+/* Setup card top demo action */
+.setup-actions-top {
+  gap: 12px;
+}
+
+/* =========================================================
+   Mobile Breakpoint (<= 768px): Thumb-Zone Bottom Bar
+   ========================================================= */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: hidden;
+  }
+
+  /* Removing backdrop-filter & sticky on mobile prevents creating a
+     containing block that traps position:fixed bottom nav inside header */
+  .topbar {
+    position: relative;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #0a0d12;
+  }
+
+  .topbar-inner {
+    padding: 10px 14px;
+    flex-wrap: nowrap;
+  }
+
+  .container {
+    padding: 12px 12px calc(92px + env(safe-area-inset-bottom));
+  }
+
+  /* Transform nav into fixed bottom thumb bar */
+  .nav-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    border-radius: 0;
+    border: none;
+    border-top: 1px solid var(--border-strong);
+    background: rgba(12, 16, 22, 0.97);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .nav-tabs .tab-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 10px;
+    min-height: 50px;
+  }
+
+  .nav-tabs .tab-btn.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    box-shadow: none;
+  }
+
+  .tab-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .user-label {
+    display: none;
+  }
+
+  /* Setup screen: Connect card first, drop marketing clutter */
+  .setup-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 0;
+  }
+
+  .setup-card {
+    order: -1;
+    padding: 18px 16px;
+    gap: 14px;
+  }
+
+  .setup-hero {
+    text-align: center;
+    padding: 4px 6px 12px;
+  }
+
+  .setup-hero h1 {
+    font-size: 1.45rem;
+    margin-bottom: 8px;
+  }
+
+  .hero-copy {
+    font-size: 0.9rem;
+    margin-bottom: 0;
+  }
+
+  .feature-list {
+    display: none;
+  }
+
+  /* Compact Battle Toolbar */
+  .pool-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .pool-toolbar .btn {
+    padding: 9px 12px;
+    font-size: 0.84rem;
+    min-height: 42px;
+  }
+
+  .pool-select {
+    font-size: 0.86rem;
+    min-height: 42px;
+  }
+
+  .drawer-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .drawer-actions .btn {
+    font-size: 0.78rem;
+    padding: 8px 6px;
+    min-height: 40px;
+  }
+
+  .extra-row {
+    flex-direction: column;
+  }
+
+  /* Compact One-Finger Arena: Both tracks visible comfortably */
+  .arena-grid {
+    gap: 10px;
+  }
+
+  .arena-grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .fighter-card {
+    padding: 12px;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .cover-art {
+    width: 52px;
+    height: 52px;
+    font-size: 1.05rem;
+    border-radius: 8px;
+  }
+
+  .track-title {
+    font-size: 1rem;
+  }
+
+  .track-artist {
+    font-size: 0.83rem;
+  }
+
+  .track-album {
+    display: none;
+  }
+
+  .elo-row {
+    gap: 5px;
+    min-height: auto;
+  }
+
+  .stat-chip {
+    padding: 3px 7px;
+    font-size: 0.72rem;
+  }
+
+  /* Spotify compact single-bar player on mobile! */
+  .embed-wrap iframe {
+    height: 80px;
+  }
+
+  .demo-player {
+    height: 74px;
+    padding: 10px 12px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .demo-player-top {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .demo-tag {
+    display: none;
+  }
+
+  .demo-vibe {
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .demo-bars {
+    display: none;
+  }
+
+  .pick-btn {
+    min-height: 48px;
+    padding: 12px 14px;
+    font-size: 0.92rem;
+    border-radius: 11px;
+  }
+
+  /* Clean inline Tie / Skip / Undo row — fits cleanly inside 375px */
+  .vs-column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .vs-circle {
+    display: none;
+  }
+
+  .vs-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .vs-actions .btn {
+    min-height: 42px;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 0.82rem;
+  }
+
+  .session-counter {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    padding-right: 2px;
+  }
+
+  .delta-toast {
+    margin-top: 10px;
+    padding: 9px 12px;
+    font-size: 0.8rem;
+  }
+
+  /* Hide keyboard shortcut bar on touch screens */
+  .shortcut-bar {
+    display: none;
+  }
+
+  /* Rankings: No cramped horizontal scroll */
+  .panel-card {
+    padding: 14px 12px;
+  }
+
+  .ranking-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .ranking-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .ranking-filters [data-r-query] {
+    grid-column: 1 / -1;
+    width: 100% !important;
+  }
+
+  .ranking-filters .view-segmented {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ranking-filters .seg-btn {
+    padding: 8px 10px;
+    font-size: 0.84rem;
+  }
+
+  /* Hide secondary columns on narrow screens for crisp mobile rows */
+  .col-tier,
+  .col-artist-album,
+  .col-winrate,
+  .col-conf {
+    display: none;
+  }
+
+  th, td {
+    padding: 9px 5px;
+    font-size: 0.82rem;
+  }
+
+  td.mono,
+  .elo-cell {
+    white-space: nowrap;
+  }
+
+  .rank-cell {
+    width: 26px;
+    font-size: 0.8rem;
+  }
+
+  .entity-cell {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .thumb {
+    width: 32px;
+    height: 32px;
+  }
+
+  .entity-name {
+    font-size: 0.85rem;
+  }
+
+  .tier-row {
+    grid-template-columns: 52px 1fr;
+  }
+
+  .tier-label-col {
+    font-size: 1.1rem;
+    padding: 10px 4px;
+  }
+
+  .tier-tile {
+    max-width: 100%;
+    flex: 1 1 calc(50% - 4px);
+    min-width: 130px;
+  }
+
+  /* Insights & Data tabs */
+  .insights-grid {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .metric-card {
+    padding: 12px 13px;
+  }
+
+  .metric-value {
+    font-size: 1.3rem;
+  }
+
+  .histogram-card {
+    padding: 14px 12px;
+  }
+
+  /* Keep Battle Log table crisp & readable on mobile */
+  #tab-insights th:first-child,
+  #tab-insights td:first-child,
+  #tab-insights th:last-child,
+  #tab-insights td:last-child {
+    display: none;
+  }
+
+  .data-card {
+    padding: 16px 14px;
+  }
+
+  .backup-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .backup-actions .btn {
+    min-height: 44px;
+    font-size: 0.83rem;
+  }
+}

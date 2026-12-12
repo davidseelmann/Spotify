@@ -153,6 +153,8 @@
   let sessionBattles = 0;
   let pendingImportMode = "replace";
 
+  let currentRankingKind = "songs";
+
   const rankingUI = {
     songs: { view: "table", sort: "elo", minMatches: 1, scope: "all", query: "" },
     artists: { view: "table", sort: "elo", minMatches: 1, scope: "all", query: "" },
@@ -445,6 +447,7 @@
     if (state.history.length > MAX_HISTORY) state.history.pop();
 
     saveState();
+    if (navigator.vibrate) navigator.vibrate(10);
     showDeltaToast(songA, songB, scoreA, songDelta, artistDelta, albumDelta);
     updatePoolMeta();
     document.getElementById("undoBtn").disabled = undoStack.length === 0;
@@ -458,6 +461,7 @@
     state = JSON.parse(last.snapshot);
     sessionBattles = Math.max(0, sessionBattles - 1);
     saveState();
+    if (navigator.vibrate) navigator.vibrate(8);
     currentPair = last.pair;
     renderArena();
     updatePoolMeta();
@@ -1283,7 +1287,8 @@
   }
 
   function renderRankingTab(tabKey, title, itemsMap, type) {
-    const container = document.getElementById(`tab-${tabKey}`);
+    const container = document.getElementById("rankingsContent");
+    if (!container) return;
     const ui = rankingUI[tabKey];
     const poolSet = new Set(activePool);
 
@@ -1396,14 +1401,14 @@
           <thead>
             <tr>
               <th>#</th>
-              <th>Tier</th>
+              <th class="col-tier">Tier</th>
               <th>Name</th>
-              ${type === "song" ? "<th>Artist &amp; Album</th>" : ""}
-              ${type === "album" ? "<th>Artist</th>" : ""}
+              ${type === "song" ? `<th class="col-artist-album">Artist &amp; Album</th>` : ""}
+              ${type === "album" ? `<th class="col-artist-album">Artist</th>` : ""}
               <th>Elo</th>
-              <th>Win %</th>
+              <th class="col-winrate">Win %</th>
               <th>W-L-T</th>
-              <th>Confidence</th>
+              <th class="col-conf">Confidence</th>
               ${type === "song" ? "<th></th>" : ""}
             </tr>
           </thead>
@@ -1420,7 +1425,7 @@
               return `
                 <tr>
                   <td class="rank-cell ${rankClass}">${i + 1}</td>
-                  <td><span class="tier-pill tier-${tier}">${tier}</span></td>
+                  <td class="col-tier"><span class="tier-pill tier-${tier}">${tier}</span></td>
                   <td>
                     <div class="entity-cell">
                       ${renderCoverHtml(x, "thumb")}
@@ -1430,12 +1435,12 @@
                       </div>
                     </div>
                   </td>
-                  ${type === "song" ? `<td class="small muted">${esc(x.artistNames)} &middot; ${esc(x.albumName)}</td>` : ""}
-                  ${type === "album" ? `<td class="small muted">${esc(x.artistName)}</td>` : ""}
+                  ${type === "song" ? `<td class="col-artist-album small muted">${esc(x.artistNames)} &middot; ${esc(x.albumName)}</td>` : ""}
+                  ${type === "album" ? `<td class="col-artist-album small muted">${esc(x.artistName)}</td>` : ""}
                   <td class="elo-cell">${x.elo}</td>
-                  <td class="mono small">${wr}%</td>
+                  <td class="col-winrate mono small">${wr}%</td>
                   <td class="mono small muted">${x.wins}-${x.losses}-${x.ties}</td>
-                  <td><span class="conf-badge ${conf.established ? "conf-established" : ""}">${conf.label}</span></td>
+                  <td class="col-conf"><span class="conf-badge ${conf.established ? "conf-established" : ""}">${conf.label}</span></td>
                   ${type === "song" ? `<td><button class="btn btn-ghost btn-sm" type="button" data-battle-song="${esc(x.id)}">Battle</button></td>` : ""}
                 </tr>
               `;
@@ -1722,16 +1727,33 @@
     modalOnConfirm = null;
   }
 
+  function renderActiveRanking() {
+    if (currentRankingKind === "songs") {
+      renderRankingTab("songs", "Song Rankings", state.songs, "song");
+    } else if (currentRankingKind === "artists") {
+      renderRankingTab("artists", "Artist Rankings", state.artists, "artist");
+    } else {
+      renderRankingTab("albums", "Album Rankings", state.albums, "album");
+    }
+    document.querySelectorAll(".subnav-btn").forEach(b => {
+      const active = b.dataset.rankKind === currentRankingKind;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
   function switchTab(name) {
+    if (name === "songs" || name === "artists" || name === "albums") {
+      currentRankingKind = name;
+      name = "rankings";
+    }
     if (name !== "battle") stopDemoAudio();
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-    ["battle", "songs", "artists", "albums", "insights", "data"].forEach(t => {
+    ["battle", "rankings", "insights", "data"].forEach(t => {
       document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
     });
 
-    if (name === "songs") renderRankingTab("songs", "Song Elo Rankings", state.songs, "song");
-    if (name === "artists") renderRankingTab("artists", "Artist Elo Rankings", state.artists, "artist");
-    if (name === "albums") renderRankingTab("albums", "Album Elo Rankings", state.albums, "album");
+    if (name === "rankings") renderActiveRanking();
     if (name === "insights") renderInsightsTab();
     if (name === "data") renderDataTab();
   }
@@ -1819,6 +1841,19 @@
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll(".subnav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentRankingKind = btn.dataset.rankKind;
+        renderActiveRanking();
+      });
+    });
+
+    document.getElementById("togglePoolOptionsBtn").addEventListener("click", e => {
+      const drawer = document.getElementById("poolOptionsDrawer");
+      const isHidden = drawer.classList.toggle("hidden");
+      e.currentTarget.setAttribute("aria-expanded", isHidden ? "false" : "true");
     });
 
     document.getElementById("loadSourceBtn").addEventListener("click", () => loadSelectedPool(false));

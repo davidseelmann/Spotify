@@ -2,9 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Spotify Elo Arena — Head-to-Head Music Rankings</title>
-  <meta name="description" content="Rank your Spotify songs, artists, and albums head-to-head using chess-style Elo ratings. 100% browser-based with OAuth PKCE, smart matchmaking, blind mode, tier lists, and local backup." />
+  <meta name="description" content="Rank your Spotify songs, artists, and albums head-to-head using chess-style Elo ratings. Mobile-first, 100% browser-based with OAuth PKCE." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,30 +19,63 @@
     <div class="topbar-inner">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <path d="M4 9c5.2-2 11.5-1.6 16 1"/>
             <path d="M5.8 13.5c4.2-1.4 9.2-1 12.8 0.9"/>
             <path d="M7.5 17.8c3.1-0.9 6.8-0.7 9.5 0.7"/>
           </svg>
         </div>
-        <div>
-          <span class="brand-name">Spotify Elo Arena</span>
-          <span id="demoPill" class="mode-badge hidden">Demo Mode</span>
+        <div class="brand-text">
+          <span class="brand-name">Elo Arena</span>
+          <span id="demoPill" class="mode-badge hidden">Demo</span>
         </div>
       </div>
 
       <nav id="mainNav" class="nav-tabs hidden" aria-label="Primary navigation">
-        <button class="tab-btn active" data-tab="battle" id="navBattle">Battle</button>
-        <button class="tab-btn" data-tab="songs" id="navSongs">Songs</button>
-        <button class="tab-btn" data-tab="artists" id="navArtists">Artists</button>
-        <button class="tab-btn" data-tab="albums" id="navAlbums">Albums</button>
-        <button class="tab-btn" data-tab="insights" id="navInsights">History &amp; Stats</button>
-        <button class="tab-btn" data-tab="data" id="navData">Data &amp; Export</button>
+        <button class="tab-btn active" data-tab="battle" id="navBattle" type="button">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+            <path d="M13 19l6-6"/>
+            <path d="M16 16l4 4"/>
+            <path d="M19 21l2-2"/>
+            <path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/>
+            <path d="M5 14l4 4"/>
+            <path d="M7 17l-3 3"/>
+            <path d="M3 19l2 2"/>
+          </svg>
+          <span>Battle</span>
+        </button>
+        <button class="tab-btn" data-tab="rankings" id="navRankings" type="button">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+          <span>Rank</span>
+        </button>
+        <button class="tab-btn" data-tab="insights" id="navInsights" type="button">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <span>Stats</span>
+        </button>
+        <button class="tab-btn" data-tab="data" id="navData" type="button">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Data</span>
+        </button>
       </nav>
 
       <div id="userControls" class="user-controls hidden">
         <span id="userLabel" class="user-label"></span>
-        <button id="switchToSpotifyBtn" class="btn btn-primary btn-sm hidden" type="button">Connect Spotify</button>
+        <button id="switchToSpotifyBtn" class="btn btn-primary btn-sm hidden" type="button">Connect</button>
         <button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Log out</button>
       </div>
     </div>
@@ -54,9 +90,9 @@
     <!-- SETUP / LOGIN VIEW -->
     <section id="loginView" class="setup-layout">
       <div class="setup-hero">
-        <h1>Discover your true favorite music, one head-to-head duel at a time.</h1>
+        <h1>Rank your music, one duel at a time.</h1>
         <p class="hero-copy">
-          Pit tracks from your playlists, Liked Songs, or Top Tracks against each other. Every vote updates independent Elo ratings for <strong>Songs</strong>, <strong>Artists</strong>, and <strong>Albums</strong> right in your browser—no backend, no tracking.
+          Pit songs from your playlists or Liked Songs head-to-head. Every tap updates Elo ratings for <strong>Songs</strong>, <strong>Artists</strong>, and <strong>Albums</strong> right in your browser.
         </p>
 
         <div class="feature-list">
@@ -64,21 +100,21 @@
             <span class="feature-kicker">01</span>
             <div>
               <h3>Smart Matchmaking &amp; Blind Mode</h3>
-              <p>Pairs evenly matched and unranked songs automatically. Toggle Blind Mode to vote purely with your ears.</p>
+              <p>Pairs close-Elo and unranked songs automatically. Toggle Blind Mode to vote purely with your ears.</p>
             </div>
           </div>
           <div class="feature-item">
             <span class="feature-kicker">02</span>
             <div>
               <h3>2026 Spotify API Compliant</h3>
-              <p>Uses OAuth 2.0 PKCE, official Track Embeds, updated <code>/playlists/{id}/items</code>, and catalog-based similar track discovery.</p>
+              <p>Uses OAuth 2.0 PKCE, official Track Embeds, updated <code>/playlists/{id}/items</code>, and catalog search.</p>
             </div>
           </div>
           <div class="feature-item">
             <span class="feature-kicker">03</span>
             <div>
-              <h3>Tier Lists, Insights &amp; Playlist Export</h3>
-              <p>Visualize S–D tiers, track biggest upsets, back up as JSON/CSV, or export your Top N directly to a Spotify playlist.</p>
+              <h3>Tier Lists &amp; Playlist Export</h3>
+              <p>S–D tier boards, biggest upsets, JSON/CSV backup, and one-tap export to a private Spotify playlist.</p>
             </div>
           </div>
         </div>
@@ -87,15 +123,20 @@
       <div class="surface setup-card">
         <div class="setup-card-header">
           <h2>Connect Spotify</h2>
-          <p class="muted">Requires a free Spotify Developer App (PKCE—no Client Secret needed).</p>
+          <p class="muted small">Free PKCE setup — no backend or Client Secret needed.</p>
         </div>
 
         <div id="localhostWarning" class="inline-alert warning hidden">
-          <strong>Localhost detected:</strong> Spotify rejects <code>localhost</code> redirect URIs. Use <code>http://127.0.0.1</code> (with your port) for local testing.
+          <strong>Localhost detected:</strong> Use <code>http://127.0.0.1</code> (with your port) for local testing.
+        </div>
+
+        <div class="setup-actions setup-actions-top">
+          <button id="demoBtn" class="btn btn-secondary btn-lg" type="button">Try Interactive Demo</button>
+          <div class="divider"><span>or connect Spotify</span></div>
         </div>
 
         <div class="field-group">
-          <label class="field-label">1. Add this exact Redirect URI in your Spotify App settings</label>
+          <label class="field-label">1. Add this Redirect URI in Spotify Dashboard</label>
           <div class="uri-box">
             <code id="redirectUriText"></code>
             <button id="copyUriBtn" class="btn btn-secondary btn-sm" type="button">Copy</button>
@@ -108,29 +149,21 @@
             id="clientIdInput"
             class="text-input mono"
             type="text"
-            placeholder="e.g. 4a8f12c9e0b14d2fa7c81234567890ab"
+            placeholder="4a8f12c9e0b14d2fa7c8..."
             autocomplete="off"
             spellcheck="false"
           />
           <p class="field-hint">
-            Create an app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> &rarr; check <strong>Web API</strong>.
+            <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> &rarr; Create App &rarr; check <strong>Web API</strong>.
           </p>
         </div>
 
         <label class="checkbox-row">
           <input id="allowPlaylistWrite" type="checkbox" checked />
-          <span>Request playlist write access (lets you export Top Ranked songs to a new private Spotify playlist)</span>
+          <span>Allow creating a private playlist from my Top Ranked songs</span>
         </label>
 
-        <div class="setup-actions">
-          <button id="loginBtn" class="btn btn-primary btn-lg" type="button">Connect with Spotify</button>
-          <div class="divider"><span>or explore first</span></div>
-          <button id="demoBtn" class="btn btn-secondary btn-lg" type="button">Try Interactive Demo</button>
-        </div>
-
-        <p class="field-hint">
-          Note: Spotify blocks algorithmic Spotify-owned playlists (like Discover Weekly) on Personal apps. Your own playlists, collaborative playlists, Liked Songs, and Top Tracks all work seamlessly.
-        </p>
+        <button id="loginBtn" class="btn btn-primary btn-lg" type="button">Connect with Spotify</button>
       </div>
     </section>
 
@@ -139,58 +172,58 @@
       <!-- BATTLE TAB -->
       <div id="tab-battle" class="tab-panel">
         <div class="surface pool-toolbar">
-          <div class="toolbar-row">
-            <div class="toolbar-group grow">
-              <label for="sourceSelect" class="sr-only">Track source</label>
-              <select id="sourceSelect" class="select-input">
-                <option value="__liked__">Liked Songs</option>
-                <option value="__top_short__">Top Tracks (Last 4 Weeks)</option>
-                <option value="__top_medium__">Top Tracks (Last 6 Months)</option>
-                <option value="__top_long__">Top Tracks (All Time)</option>
-              </select>
-              <button id="loadSourceBtn" class="btn btn-primary" type="button">Load Pool</button>
-              <button id="appendSourceBtn" class="btn btn-secondary" type="button" title="Merge this source into the current battle pool">+ Merge</button>
-            </div>
+          <div class="toolbar-primary">
+            <label for="sourceSelect" class="sr-only">Track source</label>
+            <select id="sourceSelect" class="select-input pool-select">
+              <option value="__liked__">Liked Songs</option>
+              <option value="__top_short__">Top Tracks (4 Weeks)</option>
+              <option value="__top_medium__">Top Tracks (6 Months)</option>
+              <option value="__top_long__">Top Tracks (All Time)</option>
+            </select>
+            <button id="loadSourceBtn" class="btn btn-primary" type="button">Load</button>
+            <button id="togglePoolOptionsBtn" class="btn btn-secondary" type="button" aria-expanded="false" aria-controls="poolOptionsDrawer">
+              Options
+            </button>
+          </div>
 
-            <div class="toolbar-group">
-              <button id="expandSimilarBtn" class="btn btn-secondary" type="button" title="Search catalog for related songs by artists in your pool">+ Similar</button>
-              <button id="toggleExtraSourcesBtn" class="btn btn-ghost" type="button" title="Paste playlist link or search tracks">Search / URL</button>
+          <div class="toolbar-progress">
+            <span id="poolInfo" class="muted small">Choose a source and tap Load</span>
+            <div id="coverageWrap" class="coverage-wrap hidden" title="Percentage of songs in the active pool with at least 1 battle">
+              <div class="coverage-bar"><div id="coverageFill" class="coverage-fill"></div></div>
+              <span id="coverageText" class="mono small">0%</span>
             </div>
           </div>
 
-          <!-- Expandable Search & Custom Playlist URL Drawer -->
-          <div id="extraSourcesDrawer" class="extra-drawer hidden">
-            <div class="extra-row">
-              <input id="customPlaylistInput" class="text-input" type="text" placeholder="Paste Spotify playlist URL or ID..." />
-              <button id="loadCustomPlaylistBtn" class="btn btn-secondary" type="button">Load Playlist</button>
-            </div>
-            <div class="extra-row">
-              <input id="catalogSearchInput" class="text-input" type="text" placeholder="Search Spotify catalog (artist, track, or album) to add up to 10 tracks..." />
-              <button id="catalogSearchBtn" class="btn btn-secondary" type="button">Add Search</button>
-            </div>
-          </div>
-
-          <div class="toolbar-row toolbar-meta">
-            <div class="toolbar-group">
-              <label for="matchModeSelect" class="meta-label">Pairing:</label>
-              <select id="matchModeSelect" class="select-input select-sm">
+          <!-- Collapsible Pool Options Drawer (keeps Arena clutter-free!) -->
+          <div id="poolOptionsDrawer" class="options-drawer hidden">
+            <div class="drawer-row">
+              <label for="matchModeSelect" class="meta-label">Pairing</label>
+              <select id="matchModeSelect" class="select-input select-sm grow">
                 <option value="smart">Smart (Close Elo)</option>
                 <option value="discovery">Discovery (Unranked First)</option>
                 <option value="championship">Championship (Top Elo)</option>
                 <option value="random">Random</option>
               </select>
-
-              <label class="toggle-chip" title="Hide Elo scores and win odds during battles to prevent bias">
+              <label class="toggle-chip" title="Hide Elo scores and win odds during battles">
                 <input id="blindModeToggle" type="checkbox" />
                 <span>Blind Mode</span>
               </label>
             </div>
 
-            <div class="pool-stats" id="poolStats">
-              <span id="poolInfo" class="muted">Select a source and click Load Pool</span>
-              <div id="coverageWrap" class="coverage-wrap hidden" title="Percentage of songs in the active pool with at least 1 battle">
-                <div class="coverage-bar"><div id="coverageFill" class="coverage-fill"></div></div>
-                <span id="coverageText" class="mono small">0%</span>
+            <div class="drawer-actions">
+              <button id="appendSourceBtn" class="btn btn-secondary btn-sm" type="button">+ Merge Source</button>
+              <button id="expandSimilarBtn" class="btn btn-secondary btn-sm" type="button">+ Similar Songs</button>
+              <button id="toggleExtraSourcesBtn" class="btn btn-ghost btn-sm" type="button">Search / URL</button>
+            </div>
+
+            <div id="extraSourcesDrawer" class="extra-drawer hidden">
+              <div class="extra-row">
+                <input id="customPlaylistInput" class="text-input" type="text" placeholder="Paste Spotify playlist URL or ID..." />
+                <button id="loadCustomPlaylistBtn" class="btn btn-secondary btn-sm" type="button">Load</button>
+              </div>
+              <div class="extra-row">
+                <input id="catalogSearchInput" class="text-input" type="text" placeholder="Search artist, track, or album..." />
+                <button id="catalogSearchBtn" class="btn btn-secondary btn-sm" type="button">Add</button>
               </div>
             </div>
           </div>
@@ -198,8 +231,8 @@
 
         <!-- Empty Arena State -->
         <div id="arenaEmpty" class="surface empty-arena">
-          <h2>Ready for your first battle?</h2>
-          <p class="muted">Choose a playlist, Liked Songs, or Top Tracks above and press <strong>Load Pool</strong> to start ranking.</p>
+          <h2>Ready to battle?</h2>
+          <p class="muted">Pick a playlist or Liked Songs above and tap <strong>Load</strong>.</p>
         </div>
 
         <!-- Active Arena -->
@@ -223,20 +256,25 @@
           <div id="deltaToast" class="delta-toast" aria-live="polite"></div>
 
           <p class="shortcut-bar">
-            <span><kbd>&larr;</kbd> / <kbd>A</kbd> Pick Left</span>
-            <span><kbd>&rarr;</kbd> / <kbd>D</kbd> Pick Right</span>
+            <span><kbd>&larr;</kbd> / <kbd>A</kbd> Left</span>
+            <span><kbd>&rarr;</kbd> / <kbd>D</kbd> Right</span>
             <span><kbd>T</kbd> Tie</span>
             <span><kbd>S</kbd> Skip</span>
             <span><kbd>Z</kbd> Undo</span>
-            <span><kbd>B</kbd> Blind Mode</span>
+            <span><kbd>B</kbd> Blind</span>
           </p>
         </div>
       </div>
 
-      <!-- RANKING TABS -->
-      <div id="tab-songs" class="tab-panel hidden"></div>
-      <div id="tab-artists" class="tab-panel hidden"></div>
-      <div id="tab-albums" class="tab-panel hidden"></div>
+      <!-- RANKINGS TAB (Unified Songs / Artists / Albums) -->
+      <div id="tab-rankings" class="tab-panel hidden">
+        <div class="rankings-subnav" role="tablist" aria-label="Ranking category">
+          <button class="subnav-btn active" type="button" data-rank-kind="songs" role="tab" aria-selected="true">Songs</button>
+          <button class="subnav-btn" type="button" data-rank-kind="artists" role="tab" aria-selected="false">Artists</button>
+          <button class="subnav-btn" type="button" data-rank-kind="albums" role="tab" aria-selected="false">Albums</button>
+        </div>
+        <div id="rankingsContent"></div>
+      </div>
 
       <!-- HISTORY & INSIGHTS TAB -->
       <div id="tab-insights" class="tab-panel hidden"></div>
@@ -245,13 +283,12 @@
       <div id="tab-data" class="tab-panel hidden">
         <div class="data-grid">
           <section class="surface data-card">
-            <h3>Elo Rating Engine</h3>
-            <p class="muted">Adjust how quickly ratings adjust after each head-to-head result.</p>
+            <h3>Elo Engine</h3>
 
             <div class="setting-row">
               <div>
-                <strong>Dynamic Provisional K-Factor</strong>
-                <p class="small muted">New songs (&lt;10 matches) move faster (K=40), stabilizing to K=24 and K=16 as confidence grows.</p>
+                <strong>Dynamic K-Factor</strong>
+                <p class="small muted">New songs move faster (K=40), stabilizing to K=18 as confidence grows.</p>
               </div>
               <label class="switch">
                 <input id="dynamicKToggle" type="checkbox" checked />
@@ -262,7 +299,7 @@
             <div class="setting-row">
               <div>
                 <strong>Multi-Artist Credit</strong>
-                <p class="small muted">Update Elo for all collaborating/featured artists on a track (skipping shared artists).</p>
+                <p class="small muted">Credit all featured/collab artists (skipping shared artists).</p>
               </div>
               <label class="switch">
                 <input id="multiArtistToggle" type="checkbox" checked />
@@ -272,8 +309,8 @@
           </section>
 
           <section class="surface data-card">
-            <h3>Create Spotify Playlist from Rankings</h3>
-            <p class="muted">Save your top-rated songs as a brand-new private Spotify playlist ordered from #1 down.</p>
+            <h3>Export to Spotify</h3>
+            <p class="muted small">Save top-ranked songs as a private playlist ordered #1 down.</p>
 
             <div class="playlist-export-form">
               <div class="field-group">
@@ -282,7 +319,7 @@
               </div>
               <div class="export-row">
                 <div class="field-group">
-                  <label for="exportPlaylistCount" class="field-label">Track Count</label>
+                  <label for="exportPlaylistCount" class="field-label">Count</label>
                   <select id="exportPlaylistCount" class="select-input">
                     <option value="15">Top 15</option>
                     <option value="25" selected>Top 25</option>
@@ -293,12 +330,12 @@
                 <div class="field-group">
                   <label for="exportPlaylistScope" class="field-label">Scope</label>
                   <select id="exportPlaylistScope" class="select-input">
-                    <option value="all">All Ranked Songs</option>
-                    <option value="pool">Active Pool Only</option>
+                    <option value="all">All Ranked</option>
+                    <option value="pool">Current Pool</option>
                   </select>
                 </div>
               </div>
-              <button id="createSpotifyPlaylistBtn" class="btn btn-primary" type="button">Create Private Spotify Playlist</button>
+              <button id="createSpotifyPlaylistBtn" class="btn btn-primary" type="button">Create Private Playlist</button>
               <div id="createdPlaylistResult" class="small"></div>
             </div>
           </section>
@@ -306,19 +343,19 @@
           <section class="surface data-card data-card-wide">
             <div class="flex-between">
               <div>
-                <h3>Local Persistence &amp; Backups</h3>
-                <p class="muted">All data is stored automatically in your browser's <code>localStorage</code>.</p>
+                <h3>Local Backup</h3>
+                <p class="muted small">Saved automatically in this browser.</p>
               </div>
               <div id="dataStats" class="stats-pills"></div>
             </div>
 
             <div class="backup-actions">
-              <button id="exportBtn" class="btn btn-primary" type="button">Export JSON Backup</button>
-              <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export Songs CSV</button>
-              <button id="importReplaceBtn" class="btn btn-secondary" type="button">Import JSON (Replace)</button>
-              <button id="importMergeBtn" class="btn btn-secondary" type="button">Import JSON (Merge)</button>
+              <button id="exportBtn" class="btn btn-primary" type="button">Export JSON</button>
+              <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export CSV</button>
+              <button id="importReplaceBtn" class="btn btn-secondary" type="button">Import (Replace)</button>
+              <button id="importMergeBtn" class="btn btn-secondary" type="button">Import (Merge)</button>
               <input id="importFile" type="file" accept="application/json" class="hidden" />
-              <button id="resetBtn" class="btn btn-danger" type="button">Reset All Ratings</button>
+              <button id="resetBtn" class="btn btn-danger" type="button">Reset All</button>
             </div>
           </section>
         </div>
