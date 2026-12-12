@@ -17,7 +17,8 @@
     "playlist-read-collaborative",
     "user-library-read",
     "user-top-read",
-    "user-read-recently-played"
+    "user-read-recently-played",
+    "user-follow-read"
   ];
   const WRITE_SCOPE = "playlist-modify-private";
 
@@ -41,6 +42,7 @@
   // =========================================================
   const DEMO_POOLS = {
     __demo_all_history__: "All History (25 tracks)",
+    __demo_saved_albums__: "Saved Albums (11 tracks)",
     __demo_all__: "All Demo Classics (20 tracks)",
     __demo_electronic__: "Electronic & Synthwave (8 tracks)",
     __demo_indie__: "Indie, Rock & Soul (12 tracks)"
@@ -1230,6 +1232,8 @@
   // =========================================================
   // DATA LOADERS (REAL SPOTIFY & DEMO)
   // =========================================================
+  let userPlaylistsCache = [];
+
   async function loadUserAndPlaylists() {
     const me = await spotifyFetch("https://api.spotify.com/v1/me");
     currentUser = me;
@@ -1238,6 +1242,8 @@
     const select = document.getElementById("sourceSelect");
     select.innerHTML = `
       <option value="__all_history__">All History (As Far Back)</option>
+      <option value="__saved_albums__">Saved Albums</option>
+      <option value="__all_playlists__">All My Playlists (Combined)</option>
       <option value="__liked__">Liked Songs</option>
       <option value="__recently_played__">Recently Played (Last 50)</option>
       <option value="__top_short__">Top Tracks (Last 4 Weeks)</option>
@@ -1245,12 +1251,18 @@
       <option value="__top_long__">Top Tracks (All Time)</option>
     `;
 
+    userPlaylistsCache = [];
     let url = "https://api.spotify.com/v1/me/playlists?limit=50";
     let pages = 0;
     while (url && pages < 4) {
       const data = await spotifyFetch(url);
       for (const pl of data.items || []) {
         if (!pl) continue;
+        userPlaylistsCache.push({
+          id: pl.id,
+          name: pl.name,
+          ownerId: pl.owner?.id || ""
+        });
         const total = pl.items?.total ?? pl.tracks?.total ?? "?";
         const opt = document.createElement("option");
         opt.value = pl.id;
@@ -1355,6 +1367,61 @@
     return out;
   }
 
+  async function fetchSavedAlbumTracks(maxAlbums = 200, label = "Saved Albums") {
+    const out = [];
+    let url = "https://api.spotify.com/v1/me/albums?limit=50";
+    let pages = 0;
+    const maxPages = Math.ceil(maxAlbums / 50);
+    while (url && pages < maxPages) {
+      const data = await spotifyFetch(url);
+      for (const entry of data.items || []) {
+        const album = entry?.album;
+        if (!album || !album.tracks?.items) continue;
+        const albumMeta = {
+          id: album.id,
+          name: album.name,
+          images: album.images || [],
+          external_urls: album.external_urls
+        };
+        for (const t of album.tracks.items) {
+          if (!t?.id) continue;
+          out.push({
+            ...t,
+            type: "track",
+            album: t.album || albumMeta
+          });
+        }
+      }
+      showStatus(`Loading ${label}... (${out.length} tracks)`);
+      url = data.next;
+      pages++;
+    }
+    return out;
+  }
+
+  async function fetchAllUserPlaylistTracks(maxPlaylists = 25) {
+    const playlists = userPlaylistsCache.slice(0, maxPlaylists);
+    const combined = [];
+    const seen = new Set();
+
+    for (let i = 0; i < playlists.length; i++) {
+      const pl = playlists[i];
+      showStatus(`Scanning playlist ${i + 1}/${playlists.length}: ${pl.name} (${combined.length} tracks)...`);
+      try {
+        const items = await fetchPlaylistTracksById(pl.id);
+        for (const t of items) {
+          if (t?.id && !seen.has(t.id)) {
+            seen.add(t.id);
+            combined.push(t);
+          }
+        }
+      } catch {
+        // Skip playlists blocked on Personal apps (e.g. Spotify-owned)
+      }
+    }
+    return combined;
+  }
+
   async function fetchRecentlyPlayedTracks() {
     const data = await spotifyFetch("https://api.spotify.com/v1/me/player/recently-played?limit=50");
     return (data.items || []).map(entry => entry?.track).filter(t => t?.id);
@@ -1413,6 +1480,15 @@
       // Keep whatever was already collected
     }
 
+    // 4. Saved Albums (hidden library footprint beyond playlists)
+    try {
+      const albumTracks = await fetchSavedAlbumTracks(150, "All History · Saved Albums");
+      const added = pushUnique(albumTracks);
+      if (added) notes.push(`Albums +${added}`);
+    } catch {
+      // Keep whatever was already collected
+    }
+
     return { tracks: combined, notes, needsReconnectForRecent };
   }
 
@@ -1422,11 +1498,13 @@
     if (isDemoMode) {
       const subset = source === "__demo_all_history__"
         ? [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS]
-        : source === "__demo_electronic__"
-          ? DEMO_TRACKS.filter(t => t.pool === "electronic")
-          : source === "__demo_indie__"
-            ? DEMO_TRACKS.filter(t => t.pool === "indie")
-            : DEMO_TRACKS;
+        : source === "__demo_saved_albums__"
+          ? DEMO_TRACKS.filter(t => ["dal_ram", "dal_disc", "dal_inrain", "dal_curr", "dal_rum", "dal_blonde"].includes(t.album.id))
+          : source === "__demo_electronic__"
+            ? DEMO_TRACKS.filter(t => t.pool === "electronic")
+            : source === "__demo_indie__"
+              ? DEMO_TRACKS.filter(t => t.pool === "indie")
+              : DEMO_TRACKS;
       const tracks = subset.map(t => ({ ...t, isDemo: true, type: "track" }));
       ingestTracksIntoPool(tracks, append);
       return;
@@ -1447,6 +1525,12 @@
         const hint = result.needsReconnectForRecent ? " Log out & reconnect to include Recently Played." : "";
         showStatus(`Loaded ${activePool.length} songs from your history${summary}.${hint}`, false, true);
         return;
+      } else if (source === "__saved_albums__") {
+        const albumTracks = await fetchSavedAlbumTracks(250, "Saved Albums");
+        tracks.push(...albumTracks);
+      } else if (source === "__all_playlists__") {
+        const plTracks = await fetchAllUserPlaylistTracks(25);
+        tracks.push(...plTracks);
       } else if (source === "__recently_played__") {
         const recent = await fetchRecentlyPlayedTracks();
         tracks.push(...recent);
@@ -1522,22 +1606,46 @@
 
   async function getTopArtistBoostSet() {
     if (cachedTopArtistNames) return cachedTopArtistNames;
+    const weighted = new Map(); // lowerName -> { name, id, boost }
     if (isDemoMode) {
-      cachedTopArtistNames = new Set();
+      cachedTopArtistNames = weighted;
       return cachedTopArtistNames;
     }
-    try {
-      const data = await spotifyFetch("https://api.spotify.com/v1/me/top/artists?limit=25&time_range=long_term");
-      cachedTopArtistNames = new Set((data.items || []).map(a => a.name.toLowerCase()));
-    } catch {
-      cachedTopArtistNames = new Set();
+
+    for (const [range, pts] of [["long_term", 10], ["medium_term", 8], ["short_term", 6]]) {
+      try {
+        const data = await spotifyFetch(`https://api.spotify.com/v1/me/top/artists?limit=50&time_range=${range}`);
+        for (const a of data.items || []) {
+          if (!a?.name || isArtistBlocked(a.id)) continue;
+          const k = a.name.toLowerCase();
+          const cur = weighted.get(k) || { name: a.name, id: a.id, boost: 0 };
+          cur.boost = Math.max(cur.boost, pts);
+          weighted.set(k, cur);
+        }
+      } catch {
+        // Continue with remaining endpoints
+      }
     }
+
+    try {
+      const followed = await spotifyFetch("https://api.spotify.com/v1/me/following?type=artist&limit=50");
+      for (const a of followed?.artists?.items || []) {
+        if (!a?.name || isArtistBlocked(a.id)) continue;
+        const k = a.name.toLowerCase();
+        const cur = weighted.get(k) || { name: a.name, id: a.id, boost: 0 };
+        cur.boost += 5;
+        weighted.set(k, cur);
+      }
+    } catch {
+      // Optional scope (user-follow-read) if user hasn't reconnected yet
+    }
+
+    cachedTopArtistNames = weighted;
     return cachedTopArtistNames;
   }
 
-  function getWeightedArtistsForSimilar(topArtistSet) {
+  function getWeightedArtistsForSimilar(topArtistMap) {
     const stats = new Map();
-    const poolSet = new Set(activePool);
 
     for (const id of activePool) {
       const song = state.songs[id];
@@ -1561,13 +1669,24 @@
       if (entry) entry.libCount += 1;
     }
 
-    const all = Array.from(stats.values()).map(a => ({
-      ...a,
-      score: a.poolCount * 3 + Math.min(6, a.libCount) + a.eloBonus + (topArtistSet.has(a.name.toLowerCase()) ? 8 : 0)
-    }));
+    // Also include Top/Followed artists even if not yet in activePool!
+    for (const [key, fav] of topArtistMap.entries()) {
+      if (!stats.has(key)) {
+        stats.set(key, { name: fav.name, poolCount: 0, libCount: 0, eloBonus: 0 });
+      }
+    }
 
-    // Exclude 1-hit wonders whenever we have artists with 2+ songs or Top Artist status
-    const strong = all.filter(a => a.poolCount >= 2 || a.libCount >= 2 || topArtistSet.has(a.name.toLowerCase()));
+    const all = Array.from(stats.values()).map(a => {
+      const favBoost = topArtistMap.get(a.name.toLowerCase())?.boost || 0;
+      return {
+        ...a,
+        favBoost,
+        score: a.poolCount * 3 + Math.min(6, a.libCount) + a.eloBonus + favBoost
+      };
+    });
+
+    // Exclude 1-hit wonders whenever we have multi-song or Top/Followed artists
+    const strong = all.filter(a => a.poolCount >= 2 || a.libCount >= 2 || a.favBoost > 0);
     const pool = strong.length >= 3 ? strong : all;
     return pool.sort((a, b) => (b.score + Math.random() * 2.5) - (a.score + Math.random() * 2.5));
   }
