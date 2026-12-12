@@ -200,7 +200,8 @@
   let h2hArtistsList = [];      // [{ id, name, source }]
   let activePool = [];          // array of song IDs currently battling
   let currentPair = null;       // [idA, idB]
-  let undoStack = [];           // [{ pair, snapshot, h2hSnapshot }]
+  let pinnedSongId = null;      // fixed song ID for calibration battles
+  let undoStack = [];           // [{ pair, snapshot, h2hSnapshot, pinnedSnapshot }]
   let recentPairs = [];         // ["a|b", ...] cooldown queue
   let recentTrackIds = [];      // last shown track IDs
   let searchedSimilarArtists = new Set();
@@ -767,7 +768,8 @@
     undoStack.push({
       pair: [idA, idB],
       snapshot: JSON.stringify(state),
-      h2hSnapshot: h2hState ? JSON.stringify(h2hState) : null
+      h2hSnapshot: h2hState ? JSON.stringify(h2hState) : null,
+      pinnedSnapshot: pinnedSongId
     });
     if (undoStack.length > MAX_UNDO) undoStack.shift();
 
@@ -860,6 +862,11 @@
     stopDemoAudio();
     state = JSON.parse(last.snapshot);
     h2hState = last.h2hSnapshot ? JSON.parse(last.h2hSnapshot) : null;
+    if (battleMode === "pool") {
+      pinnedSongId = last.pinnedSnapshot && state.songs[last.pinnedSnapshot] && !isSongBlocked(state.songs[last.pinnedSnapshot])
+        ? last.pinnedSnapshot
+        : null;
+    }
     if (!last.wasSkip) {
       sessionBattles = Math.max(0, sessionBattles - 1);
     }
@@ -872,6 +879,7 @@
       document.getElementById("arenaContainer").classList.remove("hidden");
       renderH2hScoreboard();
     }
+    renderCalibrationBanner();
     renderArena();
     updatePoolMeta();
     document.getElementById("undoBtn").disabled = undoStack.length === 0;
@@ -911,6 +919,7 @@
       ts: Date.now()
     };
     activePool = activePool.filter(id => id !== songId);
+    if (pinnedSongId === songId) pinnedSongId = null;
     recomputeArtistAndAlbumAggregates();
     saveState();
     if (navigator.vibrate) navigator.vibrate(14);
@@ -930,6 +939,7 @@
     };
     const before = activePool.length;
     activePool = activePool.filter(id => !isSongBlocked(state.songs[id]));
+    if (pinnedSongId && isSongBlocked(state.songs[pinnedSongId])) pinnedSongId = null;
     const removed = before - activePool.length;
     recomputeArtistAndAlbumAggregates();
     saveState();
@@ -1030,7 +1040,13 @@
     let poolForFirst = uniqueIds.filter(id => !recentTrackSet.has(id));
     if (poolForFirst.length < 2) poolForFirst = uniqueIds;
 
-    let firstId = forcedFirstId && state.songs[forcedFirstId] ? forcedFirstId : null;
+    const effectivePinnedId = pinnedSongId && state.songs[pinnedSongId] && !isSongBlocked(state.songs[pinnedSongId])
+      ? pinnedSongId
+      : null;
+
+    let firstId = forcedFirstId && state.songs[forcedFirstId] && !isSongBlocked(state.songs[forcedFirstId])
+      ? forcedFirstId
+      : effectivePinnedId;
 
     if (!firstId) {
       if (mode === "random") {
@@ -1080,14 +1096,38 @@
       secondId = slice[Math.floor(Math.random() * slice.length)];
     }
 
-    const pair = Math.random() < 0.5 ? [firstId, secondId] : [secondId, firstId];
+    const keepFixedLeft = Boolean(forcedFirstId || effectivePinnedId);
+    const pair = keepFixedLeft ? [firstId, secondId] : (Math.random() < 0.5 ? [firstId, secondId] : [secondId, firstId]);
     registerPairShown(pair[0], pair[1]);
     return pair;
+  }
+
+  function renderCalibrationBanner() {
+    const banner = document.getElementById("calibrationBanner");
+    const textEl = document.getElementById("calibrationText");
+    if (!banner || !textEl) return;
+    if (battleMode !== "pool" || !pinnedSongId || !state.songs[pinnedSongId] || isSongBlocked(state.songs[pinnedSongId])) {
+      banner.classList.add("hidden");
+      return;
+    }
+    const song = state.songs[pinnedSongId];
+    textEl.innerHTML = `Keeping <strong>${esc(song.name)}</strong> (${song.elo} Elo) fixed in slot 1`;
+    banner.classList.remove("hidden");
+  }
+
+  function releasePinnedSong() {
+    if (!pinnedSongId) return;
+    const name = state.songs[pinnedSongId]?.name || "song";
+    pinnedSongId = null;
+    renderCalibrationBanner();
+    renderArena();
+    showStatus(`Released "${name}" — next match returns to normal rotation.`, false, true);
   }
 
   function nextMatch(forcedFirstId = null) {
     stopDemoAudio();
     if (battleMode === "h2h") {
+      renderCalibrationBanner();
       if (!h2hState) {
         currentPair = null;
         document.getElementById("arenaContainer").classList.add("hidden");
@@ -1114,12 +1154,15 @@
 
     currentPair = pickPair(forcedFirstId);
     if (!currentPair) {
+      pinnedSongId = null;
+      renderCalibrationBanner();
       document.getElementById("arenaContainer").classList.add("hidden");
       document.getElementById("arenaEmpty").classList.remove("hidden");
       return;
     }
     document.getElementById("arenaEmpty").classList.add("hidden");
     document.getElementById("arenaContainer").classList.remove("hidden");
+    renderCalibrationBanner();
     renderArena();
   }
 
@@ -1144,21 +1187,24 @@
   }
 
   function queueSongForBattle(songId) {
-    if (!state.songs[songId]) return;
+    const song = state.songs[songId];
+    if (!song || isSongBlocked(song)) return;
     if (!activePool.includes(songId)) {
       activePool.push(songId);
     }
     if (activePool.length < 2) {
       const allIds = Object.keys(state.songs);
       for (const id of allIds) {
-        if (!activePool.includes(id)) activePool.push(id);
+        if (!activePool.includes(id) && !isSongBlocked(state.songs[id])) activePool.push(id);
         if (activePool.length >= 20) break;
       }
     }
-    switchBattleMode("pool");
+    pinnedSongId = songId;
+    switchBattleMode("pool", { skipMatch: true });
     switchTab("battle");
     updatePoolMeta();
     nextMatch(songId);
+    showStatus(`Calibrating "${song.name}" — stays fixed until you switch tabs or tap Release.`, false, true);
   }
 
   // =========================================================
@@ -1205,8 +1251,11 @@
     }
   }
 
-  function switchBattleMode(mode) {
+  function switchBattleMode(mode, { skipMatch = false } = {}) {
     battleMode = mode === "h2h" ? "h2h" : "pool";
+    if (battleMode === "h2h") {
+      pinnedSongId = null;
+    }
     document.querySelectorAll(".subnav-btn[data-battle-mode]").forEach(btn => {
       const active = btn.dataset.battleMode === battleMode;
       btn.classList.toggle("active", active);
@@ -1217,13 +1266,14 @@
     poolToolbar.classList.toggle("hidden", battleMode === "h2h");
     document.getElementById("deltaToast").classList.remove("show");
 
+    renderCalibrationBanner();
     updateH2hUiState();
 
     if (battleMode === "h2h") {
       populateH2hArtists();
       if (h2hState && h2hState.finished) renderH2hSummary();
-      else if (h2hState) nextMatch();
-    } else {
+      else if (h2hState && !skipMatch) nextMatch();
+    } else if (!skipMatch) {
       updatePoolMeta();
       nextMatch();
     }
@@ -1828,6 +1878,7 @@
     }
 
     activePool = [...new Set(incoming)];
+    pinnedSongId = null;
     recentPairs = [];
     recentTrackIds = [];
     saveState();
@@ -2776,16 +2827,20 @@
       ? `<a href="${esc(song.url)}" target="_blank" rel="noopener">${esc(song.name)}</a>`
       : esc(song.name);
 
+    const isPinned = battleMode === "pool" && Boolean(pinnedSongId) && song.id === pinnedSongId;
+    el.classList.toggle("pinned-fighter", isPinned);
+
     const activeH2hRound = battleMode === "h2h" && h2hState && !h2hState.finished
       ? h2hState.rounds[h2hState.idx]
       : null;
     const hitRank = activeH2hRound ? (side === "A" ? activeH2hRound.rankA : activeH2hRound.rankB) : null;
     const hitBadgeHtml = hitRank ? `<span class="stat-chip hit-rank">#${hitRank} Hit</span>` : "";
+    const pinnedBadgeHtml = isPinned ? `<span class="stat-chip pinned-chip">Pinned · Calibrating</span>` : "";
 
     const eloRowHtml = blind
-      ? `${hitBadgeHtml}<span class="stat-chip blind">Blind Mode active — ratings hidden until vote</span>`
+      ? `${hitBadgeHtml}${pinnedBadgeHtml}<span class="stat-chip blind">Blind Mode active — ratings hidden until vote</span>`
       : `
-        ${hitBadgeHtml}
+        ${hitBadgeHtml}${pinnedBadgeHtml}
         <span class="stat-chip">Song <strong>${song.elo}</strong> (${song.wins}W-${song.losses}L)</span>
         ${isArtistQualified(art) ? `<span class="stat-chip">Artist <strong>${art.elo}</strong></span>` : ""}
         ${isAlbumQualified(alb) ? `<span class="stat-chip">Album <strong>${alb.elo}</strong></span>` : ""}
@@ -3492,7 +3547,14 @@
       currentRankingKind = name;
       name = "rankings";
     }
-    if (name !== "battle") stopDemoAudio();
+    if (name !== "battle") {
+      stopDemoAudio();
+      if (pinnedSongId) {
+        pinnedSongId = null;
+        renderCalibrationBanner();
+        if (currentPair && battleMode === "pool") renderArena();
+      }
+    }
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
     ["battle", "rankings", "insights", "data"].forEach(t => {
       document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
@@ -3522,6 +3584,7 @@
     }
     activePool = [];
     currentPair = null;
+    pinnedSongId = null;
     undoStack = [];
     sessionBattles = 0;
     battleMode = "pool";
@@ -3552,6 +3615,8 @@
 
   function exitToLoginView() {
     stopDemoAudio();
+    pinnedSongId = null;
+    renderCalibrationBanner();
     if (!isDemoMode) {
       const cid = getAuth().clientId || "";
       localStorage.setItem(LS_AUTH, JSON.stringify({ clientId: cid }));
@@ -3610,6 +3675,7 @@
       });
     });
 
+    document.getElementById("releasePinnedBtn").addEventListener("click", releasePinnedSong);
     document.getElementById("h2hRandomPairBtn").addEventListener("click", pickRandomH2hPair);
     document.getElementById("startH2hBtn").addEventListener("click", startH2hSeries);
     document.getElementById("h2hResetBtn").addEventListener("click", () => {
@@ -3745,9 +3811,11 @@
           undoStack = [];
           activePool = [];
           currentPair = null;
+          pinnedSongId = null;
           h2hState = null;
           sessionBattles = 0;
           saveState();
+          renderCalibrationBanner();
           document.getElementById("arenaContainer").classList.add("hidden");
           if (battleMode === "h2h") updateH2hUiState();
           else document.getElementById("arenaEmpty").classList.remove("hidden");
