@@ -360,7 +360,7 @@
             <div class="setting-row">
               <div>
                 <strong>Rating Model</strong>
-                <p class="small muted">Global Min-Surprise solves all matchups together so match order never matters.</p>
+                <p class="small muted">Global Min-Surprise solves matchups together with a hard K &ge; 10 floor so songs &amp; albums stay responsive.</p>
               </div>
               <select id="ratingModeSelect" class="select-input select-sm" aria-label="Rating Model">
                 <option value="mle">Global Min-Surprise</option>
@@ -371,7 +371,7 @@
             <div class="setting-row" id="dynamicKRow">
               <div>
                 <strong>Dynamic K-Factor</strong>
-                <p class="small muted">Sequential mode only: new songs move faster (K=40), stabilizing to K=18.</p>
+                <p class="small muted">Sequential mode only: new items move faster (K=40), staying at least K=10 (songs K=18, artists/albums K=14).</p>
               </div>
               <label class="switch">
                 <input id="dynamicKToggle" type="checkbox" checked />

@@ -29,6 +29,9 @@
   const INITIAL_ELO = 1200;
   const ELO_SCALE = Math.LN10 / 400; // ~0.0057565 (natural log-odds per Elo point)
   const PRIOR_LAMBDA = 1.0;          // Weak Gaussian prior centered at 1200 (sigma ~ 174 Elo)
+  const MIN_K_FACTOR = 10;           // Hard K >= 10 floor across songs, albums, and artists
+  const FULL_WEIGHT_WINDOW = 28;     // Full-weight recent battles per entity before tail decay
+  const TAIL_DECAY = 0.94;           // Caps effective Fisher info <= 11.92 -> K_eff >= 14.2 >= 10
   const ARTIST_TOP_N = 10;           // Artist Elo = average of their top 10 rated songs
   const MIN_ARTIST_RATED_SONGS = 5;  // Minimum rated songs for an artist to qualify
   const MIN_ALBUM_RATED_SONGS = 3;   // Minimum rated songs for an album to qualify
@@ -297,21 +300,22 @@
 
   function getKFactor(entity, isSong) {
     if (!state.settings.dynamicK) {
-      return isSong ? 32 : 24;
+      return Math.max(MIN_K_FACTOR, isSong ? 32 : 24);
     }
     const m = entity.matches || 0;
     if (isSong) {
       if (m < 8) return 40;
       if (m < 20) return 28;
-      return 18;
+      return Math.max(MIN_K_FACTOR, 18);
     }
     if (m < 10) return 28;
     if (m < 24) return 20;
-    return 14;
+    return Math.max(MIN_K_FACTOR, 14);
   }
 
   function applyEntityUpdate(entity, expected, actualScore, k) {
-    const delta = Math.round(k * (actualScore - expected));
+    const clampedK = Math.max(MIN_K_FACTOR, k);
+    const delta = Math.round(clampedK * (actualScore - expected));
     entity.elo += delta;
     entity.peakElo = Math.max(entity.peakElo ?? entity.elo, entity.elo);
     entity.matches = (entity.matches || 0) + 1;
@@ -369,11 +373,13 @@
     let primaryDeltaB = 0;
 
     uniqueA.forEach((art, idx) => {
-      const d = applyEntityUpdate(art, expA, scoreA, getKFactor(art, false) * scaleA);
+      const k = Math.max(MIN_K_FACTOR, getKFactor(art, false) * scaleA);
+      const d = applyEntityUpdate(art, expA, scoreA, k);
       if (idx === 0) primaryDeltaA = d;
     });
     uniqueB.forEach((art, idx) => {
-      const d = applyEntityUpdate(art, expB, 1 - scoreA, getKFactor(art, false) * scaleB);
+      const k = Math.max(MIN_K_FACTOR, getKFactor(art, false) * scaleB);
+      const d = applyEntityUpdate(art, expB, 1 - scoreA, k);
       if (idx === 0) primaryDeltaB = d;
     });
 
@@ -510,9 +516,10 @@
   }
 
   // Minimizes total cross-entropy ("surprise") + weak Gaussian prior around 1200.
-  // Strictly convex -> unique global optimum regardless of match order.
+  // Gentle recency tail beyond FULL_WEIGHT_WINDOW caps Fisher info so effective K stays >= 10.
   function solveBradleyTerryElo(entityMap, edges) {
     const adj = {};
+    const seen = {};
     const addDirected = (from, to, weightedScore, weight) => {
       if (!adj[from]) adj[from] = new Map();
       const prev = adj[from].get(to);
@@ -524,11 +531,25 @@
       }
     };
 
-    for (const e of edges) {
+    // edges is chronological oldest -> newest; walk newest -> oldest so latest battles stay full-weight
+    for (let i = edges.length - 1; i >= 0; i--) {
+      const e = edges[i];
       if (!entityMap[e.aId] || !entityMap[e.bId] || e.aId === e.bId) continue;
-      const w = e.weight ?? 1;
-      addDirected(e.aId, e.bId, w * e.scoreA, w);
-      addDirected(e.bId, e.aId, w * (1 - e.scoreA), w);
+      const baseW = e.weight ?? 1;
+      const cA = seen[e.aId] || 0;
+      seen[e.aId] = cA + 1;
+      const cB = seen[e.bId] || 0;
+      seen[e.bId] = cB + 1;
+
+      const wA = cA < FULL_WEIGHT_WINDOW
+        ? baseW
+        : baseW * Math.pow(TAIL_DECAY, cA - FULL_WEIGHT_WINDOW + 1);
+      const wB = cB < FULL_WEIGHT_WINDOW
+        ? baseW
+        : baseW * Math.pow(TAIL_DECAY, cB - FULL_WEIGHT_WINDOW + 1);
+
+      addDirected(e.aId, e.bId, wA * e.scoreA, wA);
+      addDirected(e.bId, e.aId, wB * (1 - e.scoreA), wB);
     }
 
     const activeIds = Object.keys(adj);
@@ -564,7 +585,8 @@
       if (maxStep < 1e-6) break;
     }
 
-    // Store converged Elos and Fisher information (Hessian diagonal)
+    const maxFisherForMinK = (1 / (MIN_K_FACTOR * ELO_SCALE)) - 0.25;
+    // Store converged Elos and capped Fisher information (Hessian diagonal)
     for (const id of activeIds) {
       const ent = entityMap[id];
       const ui = u[id];
@@ -577,7 +599,7 @@
       }
       ent.elo = Math.round(INITIAL_ELO + ui / ELO_SCALE);
       ent.peakElo = ent.elo;
-      ent.fisherInfo = hess;
+      ent.fisherInfo = Math.min(hess, maxFisherForMinK);
     }
   }
 
@@ -2819,8 +2841,9 @@
       lossDrop = Math.round(k * (0 - expWin));
     } else {
       const info = Math.max(PRIOR_LAMBDA, song.fisherInfo || PRIOR_LAMBDA) + expWin * (1 - expWin);
-      winGain = Math.round((1 / ELO_SCALE) * (1 - expWin) / info);
-      lossDrop = Math.round((1 / ELO_SCALE) * (0 - expWin) / info);
+      const effK = Math.max(MIN_K_FACTOR, (1 / ELO_SCALE) / info);
+      winGain = Math.round(effK * (1 - expWin));
+      lossDrop = Math.round(effK * (0 - expWin));
     }
 
     const titleHtml = song.url
