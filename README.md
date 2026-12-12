@@ -13,18 +13,16 @@ Head-to-head music ranking app hosted as a zero-backend static site on GitHub Pa
 
 ## Features & Improvements
 
-- **Triple Elo Engine:** Independent ratings for Songs, Artists, and Albums starting at `1200`.
-  - **Dynamic Provisional K-Factor** (toggleable): New tracks move faster (`K=40`) and stabilize as confidence grows (`K=28` → `K=18`).
-  - **Multi-Artist Credit** (toggleable): Updates all collaborating/featured artists on a track while skipping artists shared by both songs in the battle.
-  - **Self-Match Protection:** Same-artist or same-album battles never distort Artist/Album Elo.
-- **4 Smart Matchmaking Modes + Cooldown:**
-  - *Smart (Close Elo)*, *Discovery (Unranked First)*, *Championship (Top Elo)*, and *Random*, all avoiding back-to-back repeats.
-- **Blind Mode (`B`):** Hides Elo scores, records, and win odds during battles so you vote purely with your ears.
-- **Multi-Source Pools:** Load Liked Songs, Top Tracks (4 weeks / 6 months / all time), your playlists, paste any custom playlist URL, merge multiple sources (`+ Merge`), or add tracks via `+ Similar` / catalog search.
-- **Table & Tier List Views (S–D):** Sort by Elo, Win %, Matches, or Peak Elo, filter by active pool or confidence, or toggle into a visual S/A/B/C/D tier board.
-- **History & Insights:** Tracks total battles, #1 Song & Artist, Biggest Upset, best win streak, an 8-bucket Elo distribution chart, and recent match log.
-- **Export Top Ranked to Spotify:** Create a brand-new private Spotify playlist ordered from your #1 ranked song down.
-- **Interactive Demo Mode:** Explore the full arena, tier lists, and insights immediately in an isolated sandbox before connecting Spotify.
+- **Global Minimum-Surprise Elo (Order-Independent):**
+  - Stores **all matchup history** permanently and solves ratings globally (regularized Bradley-Terry MLE) so **when** a matchup happened never skews ratings—ratings always converge to the best fit with the lowest cross-entropy surprise. *(Classic Sequential Chess Elo is also available in `Data`.)*
+  - **Artist Elo:** Average of each artist's **Top 10 rated songs** (artists qualify once they have **at least 5 rated songs**).
+  - **Album Elo:** Independent rating across albums (albums qualify once they have **at least 3 rated songs**).
+- **Mobile One-Finger UX:** Fixed 4-tab bottom thumb bar (**Battle · Rank · Stats · Data**), collapsible pool options, compact `80px` Spotify Track Embeds, and zero horizontal overflow.
+- **All History (As Far Back):** Combines your All-Time, 6-Month, and 4-Week Top Tracks, Recently Played (last 50), and up to 1,000 Liked Songs into one deduplicated pool.
+- **Permanent Song & Artist Blocklist:** Hide any song or artist forever from battles, rankings, and exports (with one-tap Unblock in `Data`).
+- **4 Smart Matchmaking Modes + Blind Mode (`B`):** *Smart (Close Elo)*, *Discovery (Unranked First)*, *Championship (Top Elo)*, and *Random*, avoiding repeats. Toggle **Blind Mode** to hide ratings during votes.
+- **Table & S–D Tier Lists, Stats & Playlist Export:** View sortable tables or visual S–D tier boards, track surprise bits / explained accuracy / biggest upsets, back up as JSON/CSV, or export Top Ranked songs to a private Spotify playlist.
+- **Interactive Demo Mode:** Test the full arena, tier lists, blocklist, and stats immediately before connecting Spotify.
 
 ## Setup (Connecting Your Spotify Account)
 

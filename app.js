@@ -26,8 +26,13 @@
   const LS_AUTH = "spotify_elo_arena_auth_v1";
 
   const INITIAL_ELO = 1200;
-  const MAX_HISTORY = 500;
-  const MAX_UNDO = 30;
+  const ELO_SCALE = Math.LN10 / 400; // ~0.0057565 (natural log-odds per Elo point)
+  const PRIOR_LAMBDA = 1.0;          // Weak Gaussian prior centered at 1200 (sigma ~ 174 Elo)
+  const ARTIST_TOP_N = 10;           // Artist Elo = average of their top 10 rated songs
+  const MIN_ARTIST_RATED_SONGS = 5;  // Minimum rated songs for an artist to qualify
+  const MIN_ALBUM_RATED_SONGS = 3;   // Minimum rated songs for an album to qualify
+  const MAX_DELTA_CACHE = 150;       // Keep verbose delta objects only on newest entries; keep all matchups forever
+  const MAX_UNDO = 20;
   const MAX_TRACKS_PER_LOAD = 500;
   const MAX_HISTORY_LIKED_TRACKS = 1000;
 
@@ -35,7 +40,7 @@
   // DEMO LIBRARY & WEB AUDIO PREVIEW SYNTH
   // =========================================================
   const DEMO_POOLS = {
-    __demo_all_history__: "All History (24 tracks)",
+    __demo_all_history__: "All History (25 tracks)",
     __demo_all__: "All Demo Classics (20 tracks)",
     __demo_electronic__: "Electronic & Synthwave (8 tracks)",
     __demo_indie__: "Indie, Rock & Soul (12 tracks)"
@@ -66,6 +71,7 @@
 
   const DEMO_BONUS_TRACKS = [
     { id: "demo_21", name: "Something About Us", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, pool: "electronic", color: "#3d6b5e", vibe: "Downtempo · 100 BPM", notes: [220.0, 261.6, 329.6, 415.3] },
+    { id: "demo_25", name: "Around the World", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, pool: "electronic", color: "#3d6b5e", vibe: "French house · 121 BPM", notes: [220.0, 261.6, 329.6, 440.0] },
     { id: "demo_22", name: "Wait", artists: [{ id: "da_m83", name: "M83" }], album: { id: "dal_hurry", name: "Hurry Up, We're Dreaming" }, pool: "electronic", color: "#2d5a7b", vibe: "Dream pop · 82 BPM", notes: [246.9, 293.7, 370.0, 493.9] },
     { id: "demo_23", name: "Jigsaw Falling Into Place", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, pool: "indie", color: "#965432", vibe: "Alt rock · 166 BPM", notes: [246.9, 293.7, 370.0, 440.0] },
     { id: "demo_24", name: "Self Control", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, pool: "indie", color: "#3b6e52", vibe: "R&B ballad · 78 BPM", notes: [207.7, 261.6, 311.1, 415.3] }
@@ -176,7 +182,9 @@
       history: [],
       totalBattles: 0,
       biggestUpset: null, // { ts, winnerId, loserId, eloGap, expectedProb }
+      fitStats: { avgSurpriseBits: null, explainedPct: null },
       settings: {
+        ratingMode: "mle", // "mle" (Global Min-Surprise) | "sequential"
         dynamicK: true,
         multiArtist: true,
         blindMode: false
@@ -200,6 +208,7 @@
           songs: parsed.blocked?.songs || {},
           artists: parsed.blocked?.artists || {}
         },
+        fitStats: { ...defaultState().fitStats, ...(parsed.fitStats || {}) },
         settings: { ...defaultState().settings, ...(parsed.settings || {}) }
       };
     } catch {
@@ -209,16 +218,27 @@
 
   let state = defaultState();
 
+  function compactOldHistoryDeltas() {
+    for (let i = MAX_DELTA_CACHE; i < state.history.length; i++) {
+      const h = state.history[i];
+      if (h && (h.songDelta || h.artistDelta || h.albumDelta)) {
+        state.history[i] = { ts: h.ts, aId: h.aId, bId: h.bId, scoreA: h.scoreA };
+      }
+    }
+  }
+
   function saveState() {
+    compactOldHistoryDeltas();
     try {
       localStorage.setItem(storageKey(), JSON.stringify(state));
-    } catch (err) {
-      // If quota exceeded, trim history and retry once
-      if (state.history.length > 100) {
-        state.history = state.history.slice(0, 100);
-        try { localStorage.setItem(storageKey(), JSON.stringify(state)); } catch { /* noop */ }
+    } catch {
+      // Strip all cached delta display objects before touching any matchup
+      state.history = state.history.map(h => ({ ts: h.ts, aId: h.aId, bId: h.bId, scoreA: h.scoreA }));
+      try {
+        localStorage.setItem(storageKey(), JSON.stringify(state));
+      } catch {
+        showStatus("Browser storage is full. Export a JSON backup in Data & Export.", true);
       }
-      showStatus("Browser storage is nearly full. Export a JSON backup in Data & Export.", true);
     }
   }
 
@@ -397,6 +417,298 @@
     return track.id;
   }
 
+  function resetEntityStats(entity) {
+    entity.elo = INITIAL_ELO;
+    entity.peakElo = INITIAL_ELO;
+    entity.wins = 0;
+    entity.losses = 0;
+    entity.ties = 0;
+    entity.matches = 0;
+    entity.streak = 0;
+    entity.bestStreak = 0;
+    entity.lastDelta = 0;
+    entity.fisherInfo = PRIOR_LAMBDA;
+  }
+
+  function recordOutcomeStats(entity, outcome) {
+    entity.matches += 1;
+    if (outcome === 1) {
+      entity.wins += 1;
+      entity.streak += 1;
+      entity.bestStreak = Math.max(entity.bestStreak, entity.streak);
+    } else if (outcome === 0) {
+      entity.losses += 1;
+      entity.streak = 0;
+    } else {
+      entity.ties += 1;
+    }
+  }
+
+  function getDistinctArtistSides(songA, songB) {
+    const idsA = state.settings.multiArtist && songA.artistIds?.length
+      ? songA.artistIds
+      : [songA.primaryArtistId];
+    const idsB = state.settings.multiArtist && songB.artistIds?.length
+      ? songB.artistIds
+      : [songB.primaryArtistId];
+
+    const uniqIdsA = [...new Set(idsA.filter(Boolean))];
+    const uniqIdsB = [...new Set(idsB.filter(Boolean))];
+    const setB = new Set(uniqIdsB);
+    const setA = new Set(uniqIdsA);
+
+    return {
+      uniqueA: uniqIdsA.filter(id => !setB.has(id) && state.artists[id]),
+      uniqueB: uniqIdsB.filter(id => !setA.has(id) && state.artists[id])
+    };
+  }
+
+  // Minimizes total cross-entropy ("surprise") + weak Gaussian prior around 1200.
+  // Strictly convex -> unique global optimum regardless of match order.
+  function solveBradleyTerryElo(entityMap, edges) {
+    const adj = {};
+    const addDirected = (from, to, weightedScore, weight) => {
+      if (!adj[from]) adj[from] = new Map();
+      const prev = adj[from].get(to);
+      if (prev) {
+        prev.s += weightedScore;
+        prev.w += weight;
+      } else {
+        adj[from].set(to, { opp: to, s: weightedScore, w: weight });
+      }
+    };
+
+    for (const e of edges) {
+      if (!entityMap[e.aId] || !entityMap[e.bId] || e.aId === e.bId) continue;
+      const w = e.weight ?? 1;
+      addDirected(e.aId, e.bId, w * e.scoreA, w);
+      addDirected(e.bId, e.aId, w * (1 - e.scoreA), w);
+    }
+
+    const activeIds = Object.keys(adj);
+    if (activeIds.length === 0) return;
+
+    const u = {};
+    const adjLists = {};
+    for (const id of activeIds) {
+      u[id] = 0;
+      adjLists[id] = Array.from(adj[id].values());
+    }
+
+    for (let iter = 0; iter < 50; iter++) {
+      let maxStep = 0;
+      for (const id of activeIds) {
+        const ui = u[id];
+        let grad = PRIOR_LAMBDA * ui;
+        let hess = PRIOR_LAMBDA;
+        const list = adjLists[id];
+        for (let k = 0; k < list.length; k++) {
+          const edge = list[k];
+          const p = 1 / (1 + Math.exp(-(ui - u[edge.opp])));
+          grad += edge.w * p - edge.s;
+          hess += edge.w * p * (1 - p);
+        }
+        let step = -grad / hess;
+        if (step > 1.5) step = 1.5;
+        else if (step < -1.5) step = -1.5;
+        u[id] = ui + step;
+        const absStep = Math.abs(step);
+        if (absStep > maxStep) maxStep = absStep;
+      }
+      if (maxStep < 1e-6) break;
+    }
+
+    // Store converged Elos and Fisher information (Hessian diagonal)
+    for (const id of activeIds) {
+      const ent = entityMap[id];
+      const ui = u[id];
+      let hess = PRIOR_LAMBDA;
+      const list = adjLists[id];
+      for (let k = 0; k < list.length; k++) {
+        const edge = list[k];
+        const p = 1 / (1 + Math.exp(-(ui - u[edge.opp])));
+        hess += edge.w * p * (1 - p);
+      }
+      ent.elo = Math.round(INITIAL_ELO + ui / ELO_SCALE);
+      ent.peakElo = ent.elo;
+      ent.fisherInfo = hess;
+    }
+  }
+
+  function updateFitMetricsAndUpsets() {
+    let totalSurprise = 0;
+    let totalCount = 0;
+    let decisiveCount = 0;
+    let explainedCount = 0;
+    let biggestUpset = null;
+
+    for (const h of state.history) {
+      const songA = state.songs[h.aId];
+      const songB = state.songs[h.bId];
+      if (!songA || !songB) continue;
+
+      const rawP = expectedScore(songA.elo, songB.elo);
+      const p = Math.min(1 - 1e-6, Math.max(1e-6, rawP));
+      totalSurprise += -(h.scoreA * Math.log2(p) + (1 - h.scoreA) * Math.log2(1 - p));
+      totalCount += 1;
+
+      if (h.scoreA === 1) {
+        decisiveCount += 1;
+        if (songA.elo >= songB.elo) explainedCount += 1;
+        else {
+          const gap = songB.elo - songA.elo;
+          if (!biggestUpset || gap > biggestUpset.eloGap) {
+            biggestUpset = { ts: h.ts, winnerId: h.aId, loserId: h.bId, eloGap: gap, expectedProb: rawP };
+          }
+        }
+      } else if (h.scoreA === 0) {
+        decisiveCount += 1;
+        if (songB.elo >= songA.elo) explainedCount += 1;
+        else {
+          const gap = songA.elo - songB.elo;
+          if (!biggestUpset || gap > biggestUpset.eloGap) {
+            biggestUpset = { ts: h.ts, winnerId: h.bId, loserId: h.aId, eloGap: gap, expectedProb: 1 - rawP };
+          }
+        }
+      }
+    }
+
+    state.fitStats = {
+      avgSurpriseBits: totalCount > 0 ? totalSurprise / totalCount : null,
+      explainedPct: decisiveCount > 0 ? Math.round((explainedCount / decisiveCount) * 100) : null
+    };
+    if (state.settings.ratingMode === "mle") {
+      state.biggestUpset = biggestUpset;
+    }
+  }
+
+  function isArtistQualified(art) {
+    return Boolean(art && !isArtistBlocked(art.id) && (art.ratedSongsCount || 0) >= MIN_ARTIST_RATED_SONGS);
+  }
+
+  function isAlbumQualified(alb) {
+    return Boolean(alb && (alb.ratedSongsCount || 0) >= MIN_ALBUM_RATED_SONGS);
+  }
+
+  function recomputeArtistAndAlbumAggregates() {
+    const artistSongs = new Map();
+    const albumSongs = new Map();
+
+    for (const song of Object.values(state.songs)) {
+      if (!song || isSongBlocked(song) || (song.matches || 0) <= 0) continue;
+
+      const artistIds = state.settings.multiArtist && song.artistIds?.length
+        ? [...new Set(song.artistIds.filter(Boolean))]
+        : (song.primaryArtistId ? [song.primaryArtistId] : []);
+
+      for (const aid of artistIds) {
+        if (!state.artists[aid]) continue;
+        if (!artistSongs.has(aid)) artistSongs.set(aid, []);
+        artistSongs.get(aid).push(song);
+      }
+
+      if (song.albumId && state.albums[song.albumId]) {
+        if (!albumSongs.has(song.albumId)) albumSongs.set(song.albumId, []);
+        albumSongs.get(song.albumId).push(song);
+      }
+    }
+
+    for (const art of Object.values(state.artists)) {
+      const list = (artistSongs.get(art.id) || []).sort((a, b) => b.elo - a.elo || b.wins - a.wins);
+      art.ratedSongsCount = list.length;
+      const top = list.slice(0, ARTIST_TOP_N);
+      art.topSongsCount = top.length;
+
+      if (top.length > 0) {
+        art.elo = Math.round(top.reduce((sum, s) => sum + s.elo, 0) / top.length);
+        art.peakElo = art.elo;
+        art.wins = list.reduce((sum, s) => sum + (s.wins || 0), 0);
+        art.losses = list.reduce((sum, s) => sum + (s.losses || 0), 0);
+        art.ties = list.reduce((sum, s) => sum + (s.ties || 0), 0);
+        art.matches = list.reduce((sum, s) => sum + (s.matches || 0), 0);
+      } else {
+        art.elo = INITIAL_ELO;
+        art.peakElo = INITIAL_ELO;
+        art.wins = 0;
+        art.losses = 0;
+        art.ties = 0;
+        art.matches = 0;
+      }
+    }
+
+    for (const alb of Object.values(state.albums)) {
+      const list = albumSongs.get(alb.id) || [];
+      alb.ratedSongsCount = list.length;
+      if (list.length > 0 && (alb.matches || 0) === 0) {
+        // Fallback if all rated songs on this album only fought intra-album
+        alb.elo = Math.round(list.reduce((sum, s) => sum + s.elo, 0) / list.length);
+        alb.peakElo = alb.elo;
+      }
+    }
+  }
+
+  function recomputeAllFromHistory() {
+    Object.values(state.songs).forEach(resetEntityStats);
+    Object.values(state.artists).forEach(resetEntityStats);
+    Object.values(state.albums).forEach(resetEntityStats);
+    state.biggestUpset = null;
+
+    const isSequential = state.settings.ratingMode === "sequential";
+    const songEdges = [];
+    const albumEdges = [];
+    let validBattles = 0;
+
+    // Traverse oldest -> newest so streaks (and optional sequential replay) are chronological
+    for (let i = state.history.length - 1; i >= 0; i--) {
+      const h = state.history[i];
+      const songA = state.songs[h.aId];
+      const songB = state.songs[h.bId];
+      if (!songA || !songB) continue;
+      validBattles += 1;
+
+      const albA = state.albums[songA.albumId];
+      const albB = state.albums[songB.albumId];
+      const hasDistinctAlbums = Boolean(albA && albB && albA.id !== albB.id);
+
+      if (isSequential) {
+        const preEloA = songA.elo;
+        const preEloB = songB.elo;
+        const sD = applyEloPair(songA, songB, h.scoreA, true);
+        if (h.scoreA === 1 && preEloA < preEloB) {
+          const gap = preEloB - preEloA;
+          if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
+            state.biggestUpset = { ts: h.ts, winnerId: h.aId, loserId: h.bId, eloGap: gap, expectedProb: sD.expA };
+          }
+        } else if (h.scoreA === 0 && preEloB < preEloA) {
+          const gap = preEloA - preEloB;
+          if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
+            state.biggestUpset = { ts: h.ts, winnerId: h.bId, loserId: h.aId, eloGap: gap, expectedProb: 1 - sD.expA };
+          }
+        }
+        if (hasDistinctAlbums) applyEloPair(albA, albB, h.scoreA, false);
+      } else {
+        recordOutcomeStats(songA, h.scoreA);
+        recordOutcomeStats(songB, 1 - h.scoreA);
+        songEdges.push({ aId: h.aId, bId: h.bId, scoreA: h.scoreA, weight: 1 });
+
+        if (hasDistinctAlbums) {
+          recordOutcomeStats(albA, h.scoreA);
+          recordOutcomeStats(albB, 1 - h.scoreA);
+          albumEdges.push({ aId: albA.id, bId: albB.id, scoreA: h.scoreA, weight: 1 });
+        }
+      }
+    }
+
+    if (!isSequential) {
+      solveBradleyTerryElo(state.songs, songEdges);
+      solveBradleyTerryElo(state.albums, albumEdges);
+    }
+
+    recomputeArtistAndAlbumAggregates();
+    state.totalBattles = Math.max(validBattles, state.history.length);
+    updateFitMetricsAndUpsets();
+  }
+
   function recordBattle(scoreA) {
     if (!currentPair) return;
     stopDemoAudio();
@@ -413,49 +725,69 @@
     });
     if (undoStack.length > MAX_UNDO) undoStack.shift();
 
-    const preEloA = songA.elo;
-    const preEloB = songB.elo;
-
-    // 1. Update Song Elo
-    const songDelta = applyEloPair(songA, songB, scoreA, true);
-
-    // 2. Track Biggest Upset
-    if (scoreA === 1 && preEloA < preEloB) {
-      const gap = preEloB - preEloA;
-      if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
-        state.biggestUpset = { ts: Date.now(), winnerId: idA, loserId: idB, eloGap: gap, expectedProb: songDelta.expA };
-      }
-    } else if (scoreA === 0 && preEloB < preEloA) {
-      const gap = preEloA - preEloB;
-      if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
-        state.biggestUpset = { ts: Date.now(), winnerId: idB, loserId: idA, eloGap: gap, expectedProb: 1 - songDelta.expA };
-      }
-    }
-
-    // 3. Update Artist Elo (multi-artist or primary, skipping shared artists)
-    const artistDelta = updateArtistsElo(songA, songB, scoreA);
-
-    // 4. Update Album Elo (skip if same album)
-    let albumDelta = null;
+    const preSongA = songA.elo;
+    const preSongB = songB.elo;
+    const { uniqueA, uniqueB } = getDistinctArtistSides(songA, songB);
+    const artA = uniqueA.length ? state.artists[uniqueA[0]] : null;
+    const artB = uniqueB.length ? state.artists[uniqueB[0]] : null;
+    const preArtA = artA ? artA.elo : null;
+    const preArtB = artB ? artB.elo : null;
     const albA = state.albums[songA.albumId];
     const albB = state.albums[songB.albumId];
-    if (albA && albB && albA.id !== albB.id) {
-      albumDelta = applyEloPair(albA, albB, scoreA, false);
-    }
+    const hasDistinctAlbums = Boolean(albA && albB && albA.id !== albB.id);
+    const preAlbA = hasDistinctAlbums ? albA.elo : null;
+    const preAlbB = hasDistinctAlbums ? albB.elo : null;
 
-    state.totalBattles += 1;
-    sessionBattles += 1;
-
-    state.history.unshift({
+    const entry = {
       ts: Date.now(),
       aId: idA,
       bId: idB,
-      scoreA,
-      songDelta,
-      artistDelta,
-      albumDelta
-    });
-    if (state.history.length > MAX_HISTORY) state.history.pop();
+      scoreA
+    };
+
+    let songDelta;
+    let artistDelta = null;
+    let albumDelta = null;
+
+    if (state.settings.ratingMode === "sequential") {
+      songDelta = applyEloPair(songA, songB, scoreA, true);
+      if (scoreA === 1 && preSongA < preSongB) {
+        const gap = preSongB - preSongA;
+        if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
+          state.biggestUpset = { ts: entry.ts, winnerId: idA, loserId: idB, eloGap: gap, expectedProb: songDelta.expA };
+        }
+      } else if (scoreA === 0 && preSongB < preSongA) {
+        const gap = preSongA - preSongB;
+        if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
+          state.biggestUpset = { ts: entry.ts, winnerId: idB, loserId: idA, eloGap: gap, expectedProb: 1 - songDelta.expA };
+        }
+      }
+      if (hasDistinctAlbums) albumDelta = applyEloPair(albA, albB, scoreA, false);
+      recomputeArtistAndAlbumAggregates();
+      if (artA && artB) {
+        artistDelta = { deltaA: artA.elo - preArtA, deltaB: artB.elo - preArtB };
+      }
+
+      state.history.unshift(entry);
+      state.totalBattles += 1;
+      updateFitMetricsAndUpsets();
+    } else {
+      // Global Minimum-Surprise Elo: append match to full history and solve globally
+      state.history.unshift(entry);
+      recomputeAllFromHistory();
+      songDelta = { deltaA: songA.elo - preSongA, deltaB: songB.elo - preSongB };
+      if (artA && artB) {
+        artistDelta = { deltaA: artA.elo - preArtA, deltaB: artB.elo - preArtB };
+      }
+      if (hasDistinctAlbums) {
+        albumDelta = { deltaA: albA.elo - preAlbA, deltaB: albB.elo - preAlbB };
+      }
+    }
+
+    entry.songDelta = songDelta;
+    entry.artistDelta = artistDelta;
+    entry.albumDelta = albumDelta;
+    sessionBattles += 1;
 
     saveState();
     if (navigator.vibrate) navigator.vibrate(10);
@@ -513,6 +845,7 @@
       ts: Date.now()
     };
     activePool = activePool.filter(id => id !== songId);
+    recomputeArtistAndAlbumAggregates();
     saveState();
     if (navigator.vibrate) navigator.vibrate(14);
     updatePoolMeta();
@@ -532,6 +865,7 @@
     const before = activePool.length;
     activePool = activePool.filter(id => !isSongBlocked(state.songs[id]));
     const removed = before - activePool.length;
+    recomputeArtistAndAlbumAggregates();
     saveState();
     if (navigator.vibrate) navigator.vibrate(16);
     updatePoolMeta();
@@ -543,6 +877,7 @@
     if (!state.blocked?.songs?.[songId]) return;
     const name = state.blocked.songs[songId].name;
     delete state.blocked.songs[songId];
+    recomputeArtistAndAlbumAggregates();
     saveState();
     renderDataTab();
     showStatus(`Unblocked "${name}". Reload a pool to include it again.`, false, true);
@@ -552,6 +887,7 @@
     if (!state.blocked?.artists?.[artistId]) return;
     const name = state.blocked.artists[artistId].name;
     delete state.blocked.artists[artistId];
+    recomputeArtistAndAlbumAggregates();
     saveState();
     renderDataTab();
     showStatus(`Unblocked artist "${name}". Reload a pool to include their songs again.`, false, true);
@@ -1394,10 +1730,18 @@
     const blind = Boolean(state.settings.blindMode);
 
     const expWin = expectedScore(song.elo, opponent.elo);
-    const k = getKFactor(song, true);
-    const winGain = Math.round(k * (1 - expWin));
-    const lossDrop = Math.round(k * (0 - expWin));
     const pctOdds = Math.round(expWin * 100);
+    let winGain;
+    let lossDrop;
+    if (state.settings.ratingMode === "sequential") {
+      const k = getKFactor(song, true);
+      winGain = Math.round(k * (1 - expWin));
+      lossDrop = Math.round(k * (0 - expWin));
+    } else {
+      const info = Math.max(PRIOR_LAMBDA, song.fisherInfo || PRIOR_LAMBDA) + expWin * (1 - expWin);
+      winGain = Math.round((1 / ELO_SCALE) * (1 - expWin) / info);
+      lossDrop = Math.round((1 / ELO_SCALE) * (0 - expWin) / info);
+    }
 
     const titleHtml = song.url
       ? `<a href="${esc(song.url)}" target="_blank" rel="noopener">${esc(song.name)}</a>`
@@ -1407,8 +1751,8 @@
       ? `<span class="stat-chip blind">Blind Mode active — ratings hidden until vote</span>`
       : `
         <span class="stat-chip">Song <strong>${song.elo}</strong> (${song.wins}W-${song.losses}L)</span>
-        ${art ? `<span class="stat-chip">Artist <strong>${art.elo}</strong></span>` : ""}
-        ${alb ? `<span class="stat-chip">Album <strong>${alb.elo}</strong></span>` : ""}
+        ${isArtistQualified(art) ? `<span class="stat-chip">Artist <strong>${art.elo}</strong></span>` : ""}
+        ${isAlbumQualified(alb) ? `<span class="stat-chip">Album <strong>${alb.elo}</strong></span>` : ""}
         <span class="stat-chip odds">${pctOdds}% win</span>
       `;
 
@@ -1529,9 +1873,21 @@
     const poolSet = new Set(activePool);
 
     let list = Object.values(itemsMap).filter(x => {
-      if ((x.matches || 0) < ui.minMatches) return false;
-      if (type === "song" && isSongBlocked(x)) return false;
-      if (type === "artist" && isArtistBlocked(x.id)) return false;
+      if (type === "song") {
+        if ((x.matches || 0) < ui.minMatches) return false;
+        if (isSongBlocked(x)) return false;
+        return true;
+      }
+      if (type === "artist") {
+        if (!isArtistQualified(x)) return false;
+        if ((x.matches || 0) < ui.minMatches) return false;
+        return true;
+      }
+      if (type === "album") {
+        if (!isAlbumQualified(x)) return false;
+        if (ui.minMatches > 1 && (x.matches || 0) < ui.minMatches) return false;
+        return true;
+      }
       return true;
     });
 
@@ -1562,8 +1918,33 @@
       return b.elo - a.elo || b.wins - a.wins;
     });
 
+    let emptyHint = `No ${tabKey} match your current filters yet. Record some battles in the Battle tab first!`;
+    if (list.length === 0 && !ui.query && ui.scope === "all") {
+      if (type === "artist") {
+        const near = Object.values(state.artists)
+          .filter(a => !isArtistBlocked(a.id) && (a.ratedSongsCount || 0) > 0 && (a.ratedSongsCount || 0) < MIN_ARTIST_RATED_SONGS)
+          .sort((a, b) => b.ratedSongsCount - a.ratedSongsCount)
+          .slice(0, 3)
+          .map(a => `${esc(a.name)} (${a.ratedSongsCount}/${MIN_ARTIST_RATED_SONGS})`);
+        emptyHint = `Artists appear once they have at least <strong>${MIN_ARTIST_RATED_SONGS} rated songs</strong> (Elo = average of their top ${ARTIST_TOP_N} songs).${near.length ? ` Closest: ${near.join(", ")}.` : ""}`;
+      } else if (type === "album") {
+        const near = Object.values(state.albums)
+          .filter(a => (a.ratedSongsCount || 0) > 0 && (a.ratedSongsCount || 0) < MIN_ALBUM_RATED_SONGS)
+          .sort((a, b) => b.ratedSongsCount - a.ratedSongsCount)
+          .slice(0, 3)
+          .map(a => `${esc(a.name)} (${a.ratedSongsCount}/${MIN_ALBUM_RATED_SONGS})`);
+        emptyHint = `Albums appear once they have at least <strong>${MIN_ALBUM_RATED_SONGS} rated songs</strong>.${near.length ? ` Closest: ${near.join(", ")}.` : ""}`;
+      }
+    }
+
+    const subtitleExtra = type === "artist"
+      ? ` · top ${ARTIST_TOP_N} avg (min ${MIN_ARTIST_RATED_SONGS} songs)`
+      : type === "album"
+        ? ` · min ${MIN_ALBUM_RATED_SONGS} rated songs`
+        : "";
+
     const contentHtml = list.length === 0
-      ? `<p class="muted" style="padding:24px 0;">No ${tabKey} match your current filters yet. Record some battles in the Battle tab first!</p>`
+      ? `<p class="muted" style="padding:24px 0;">${emptyHint}</p>`
       : ui.view === "tiers"
         ? renderTierBoardHtml(list, type)
         : renderTableHtml(list, type);
@@ -1573,7 +1954,7 @@
         <div class="ranking-controls">
           <div>
             <h2>${esc(title)}</h2>
-            <p class="small muted">${list.length} ranked ${list.length === 1 ? "entry" : "entries"}</p>
+            <p class="small muted">${list.length} ranked ${list.length === 1 ? "entry" : "entries"}${subtitleExtra}</p>
           </div>
           <div class="ranking-filters">
             <input class="text-input" style="width:190px;" type="search" placeholder="Search ${tabKey}..." value="${esc(ui.query)}" data-r-query="${tabKey}" />
@@ -1662,6 +2043,13 @@
               const nameHtml = x.url
                 ? `<a class="entity-name" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`
                 : `<span class="entity-name">${esc(x.name)}</span>`;
+              const subLine = type === "artist"
+                ? `<div class="small muted">${x.ratedSongsCount} songs (top ${x.topSongsCount} avg)</div>`
+                : type === "album"
+                  ? `<div class="small muted">${x.ratedSongsCount} rated songs</div>`
+                  : x.streak >= 3
+                    ? `<div class="small muted">${x.streak} win streak</div>`
+                    : "";
 
               return `
                 <tr>
@@ -1672,7 +2060,7 @@
                       ${renderCoverHtml(x, "thumb")}
                       <div>
                         ${nameHtml}
-                        ${x.streak >= 3 ? `<div class="small muted">${x.streak} win streak</div>` : ""}
+                        ${subLine}
                       </div>
                     </div>
                   </td>
@@ -1736,8 +2124,8 @@
   // =========================================================
   function renderInsightsTab() {
     const container = document.getElementById("tab-insights");
-    const rankedSongs = Object.values(state.songs).filter(s => s.matches > 0);
-    const rankedArtists = Object.values(state.artists).filter(a => a.matches > 0);
+    const rankedSongs = Object.values(state.songs).filter(s => s.matches > 0 && !isSongBlocked(s));
+    const rankedArtists = Object.values(state.artists).filter(isArtistQualified);
 
     const topSong = [...rankedSongs].sort((a, b) => b.elo - a.elo)[0];
     const topArtist = [...rankedArtists].sort((a, b) => b.elo - a.elo)[0];
@@ -1772,12 +2160,16 @@
     });
     const maxBucket = Math.max(1, ...buckets.map(b => b.count));
 
+    const fitLine = state.fitStats?.avgSurpriseBits != null
+      ? ` · ${state.fitStats.avgSurpriseBits.toFixed(2)} bits surprise (${state.fitStats.explainedPct ?? "—"}% explained)`
+      : "";
+
     container.innerHTML = `
       <div class="insights-grid">
         <div class="surface metric-card">
           <div class="metric-label">Total Battles</div>
           <div class="metric-value mono">${state.totalBattles}</div>
-          <div class="metric-sub">${rankedSongs.length} songs · ${rankedArtists.length} artists ranked</div>
+          <div class="metric-sub">${rankedSongs.length} songs · ${state.history.length} saved</div>
         </div>
         <div class="surface metric-card">
           <div class="metric-label">#1 Song</div>
@@ -1799,7 +2191,7 @@
         <div class="flex-between">
           <div>
             <h3>Song Elo Distribution</h3>
-            <p class="small muted">How your ranked songs spread across Elo brackets (baseline 1200)${bestStreakSong?.bestStreak >= 2 ? ` · Best streak: ${esc(bestStreakSong.name)} (${bestStreakSong.bestStreak}W)` : ""}</p>
+            <p class="small muted">${state.settings.ratingMode === "mle" ? "Global Min-Surprise fit" : "Sequential Chess Elo"}${fitLine}${bestStreakSong?.bestStreak >= 2 ? ` · Streak: ${esc(bestStreakSong.name)} (${bestStreakSong.bestStreak}W)` : ""}</p>
           </div>
         </div>
         <div class="histogram-bars">
@@ -1817,7 +2209,7 @@
       </div>
 
       <div class="surface panel-card">
-        <h3 style="margin-bottom:14px;">Recent Battle Log (${state.history.length} saved)</h3>
+        <h3 style="margin-bottom:14px;">Recent Battle Log (${state.history.length} all-time saved)</h3>
         ${state.history.length === 0
           ? `<p class="muted">No battles logged yet.</p>`
           : `
@@ -1841,16 +2233,15 @@
                       : h.scoreA === 0
                         ? `<strong>${esc(b.name)}</strong>`
                         : `<span class="muted">Tie</span>`;
+                    const deltasCell = h.songDelta
+                      ? `${colorDelta(h.songDelta.deltaA)} / ${h.artistDelta ? colorDelta(h.artistDelta.deltaA) : "—"} / ${h.albumDelta ? colorDelta(h.albumDelta.deltaA) : "—"}`
+                      : `<span class="muted">recorded</span>`;
                     return `
                       <tr>
                         <td class="small muted">${new Date(h.ts).toLocaleString()}</td>
                         <td>${esc(a.name)} <span class="muted">vs</span> ${esc(b.name)}</td>
                         <td>${res}</td>
-                        <td class="mono small">
-                          ${colorDelta(h.songDelta.deltaA)} /
-                          ${h.artistDelta ? colorDelta(h.artistDelta.deltaA) : "—"} /
-                          ${h.albumDelta ? colorDelta(h.albumDelta.deltaA) : "—"}
-                        </td>
+                        <td class="mono small">${deltasCell}</td>
                       </tr>
                     `;
                   }).join("")}
@@ -1911,7 +2302,15 @@
   }
 
   function renderDataTab() {
-    document.getElementById("dynamicKToggle").checked = Boolean(state.settings.dynamicK);
+    const modeSelect = document.getElementById("ratingModeSelect");
+    const dynamicKRow = document.getElementById("dynamicKRow");
+    const dynamicKToggle = document.getElementById("dynamicKToggle");
+    const isSequential = state.settings.ratingMode === "sequential";
+
+    if (modeSelect) modeSelect.value = state.settings.ratingMode || "mle";
+    dynamicKToggle.checked = Boolean(state.settings.dynamicK);
+    dynamicKToggle.disabled = !isSequential;
+    if (dynamicKRow) dynamicKRow.style.opacity = isSequential ? "1" : "0.5";
     document.getElementById("multiArtistToggle").checked = Boolean(state.settings.multiArtist);
 
     const rankedSongs = Object.values(state.songs).filter(s => s.matches > 0).length;
@@ -1983,10 +2382,15 @@
       return out;
     };
 
+    const seenKeys = new Set();
     const mergedHistory = [...(base.history || []), ...(incoming.history || [])]
       .sort((a, b) => b.ts - a.ts)
-      .filter((h, idx, arr) => idx === 0 || h.ts !== arr[idx - 1].ts || h.aId !== arr[idx - 1].aId)
-      .slice(0, MAX_HISTORY);
+      .filter(h => {
+        const key = `${h.ts}|${h.aId}|${h.bId}`;
+        if (seenKeys.has(key)) return false;
+        seenKeys.add(key);
+        return true;
+      });
 
     return {
       ...defaultState(),
@@ -2064,6 +2468,10 @@
   function enterAppView({ demo }) {
     isDemoMode = demo;
     state = loadState();
+    if (state.settings.ratingMode === "mle" && state.history.length > 0) {
+      recomputeAllFromHistory();
+      saveState();
+    }
     activePool = [];
     currentPair = null;
     undoStack = [];
@@ -2172,14 +2580,33 @@
     document.getElementById("undoBtn").addEventListener("click", undoLastBattle);
 
     // Settings & Data Tab
+    document.getElementById("ratingModeSelect").addEventListener("change", e => {
+      state.settings.ratingMode = e.target.value;
+      recomputeAllFromHistory();
+      saveState();
+      renderDataTab();
+      renderArena();
+      showStatus(
+        e.target.value === "mle"
+          ? "Switched to Global Min-Surprise Elo — all ratings recomputed from full history."
+          : "Switched to Sequential Chess Elo — replayed history chronologically.",
+        false,
+        true
+      );
+    });
     document.getElementById("dynamicKToggle").addEventListener("change", e => {
       state.settings.dynamicK = e.target.checked;
+      if (state.settings.ratingMode === "sequential") {
+        recomputeAllFromHistory();
+      }
       saveState();
       renderArena();
     });
     document.getElementById("multiArtistToggle").addEventListener("change", e => {
       state.settings.multiArtist = e.target.checked;
+      recomputeAllFromHistory();
       saveState();
+      renderArena();
     });
     document.getElementById("createSpotifyPlaylistBtn").addEventListener("click", createSpotifyPlaylistFromTop);
 
@@ -2215,6 +2642,9 @@
         state = pendingImportMode === "merge"
           ? mergeStates(state, parsed)
           : { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
+        if (state.settings.ratingMode === "mle" && state.history.length > 0) {
+          recomputeAllFromHistory();
+        }
         saveState();
         renderDataTab();
         updatePoolMeta();
