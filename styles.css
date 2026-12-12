@@ -2208,3 +2208,196 @@ button, .btn, .tab-btn, .subnav-btn, .seg-btn, .toggle-chip, select, input {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* =========================================================
+   Artist H2H Mode (Picker, Live Scoreboard, Finale Summary)
+   ========================================================= */
+
+.battle-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 12px;
+  max-width: 340px;
+}
+
+.h2h-panel {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.h2h-pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.h2h-select {
+  max-width: none;
+  width: 100%;
+}
+
+.h2h-vs-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--accent);
+  padding-bottom: 10px;
+}
+
+.h2h-controls-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.h2h-controls-row .select-input {
+  max-width: none;
+  width: 100%;
+}
+
+.h2h-start-btn {
+  min-height: 42px;
+  padding: 10px 20px;
+}
+
+.h2h-scoreboard {
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.h2h-score-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.h2h-team {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.98rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.h2h-team-right {
+  text-align: right;
+}
+
+.h2h-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  font-size: 1.05rem;
+}
+
+.h2h-score-pill strong {
+  color: var(--accent);
+}
+
+.h2h-score-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stat-chip.hit-rank {
+  background: var(--gold-dim);
+  border-color: rgba(232, 179, 57, 0.35);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.h2h-summary {
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.h2h-winner-banner {
+  text-align: center;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--accent-dim);
+  border: 1px solid rgba(29, 185, 84, 0.35);
+}
+
+.h2h-winner-banner h2 {
+  font-size: 1.45rem;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.h2h-rounds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.h2h-round-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+}
+
+.h2h-round-song {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.h2h-round-song.won {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.h2h-round-song.right {
+  text-align: right;
+}
+
+@media (max-width: 768px) {
+  .battle-mode-switch {
+    max-width: none;
+  }
+
+  .h2h-pickers {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .h2h-vs-label {
+    display: none;
+  }
+
+  .h2h-start-btn {
+    width: 100%;
+    min-height: 46px;
+  }
+}

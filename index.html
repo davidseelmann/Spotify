@@ -171,7 +171,13 @@
     <section id="appView" class="hidden">
       <!-- BATTLE TAB -->
       <div id="tab-battle" class="tab-panel">
-        <div class="surface pool-toolbar">
+        <div class="battle-mode-switch" role="tablist" aria-label="Battle mode">
+          <button class="subnav-btn active" type="button" data-battle-mode="pool" role="tab" aria-selected="true">Song Pool</button>
+          <button class="subnav-btn" type="button" data-battle-mode="h2h" role="tab" aria-selected="false">Artist H2H</button>
+        </div>
+
+        <!-- POOL MODE TOOLBAR -->
+        <div id="poolToolbar" class="surface pool-toolbar">
           <div class="toolbar-primary">
             <label for="sourceSelect" class="sr-only">Track source</label>
             <select id="sourceSelect" class="select-input pool-select">
@@ -233,6 +239,60 @@
             </div>
           </div>
         </div>
+
+        <!-- ARTIST H2H SETUP PANEL -->
+        <div id="h2hSetupPanel" class="surface h2h-panel hidden">
+          <div class="flex-between">
+            <div>
+              <h3>Artist Head-to-Head</h3>
+              <p class="small muted">Pick 2 from your Top Artists to battle #1 vs #1, #2 vs #2, ranked by Spotify hit popularity.</p>
+            </div>
+            <button id="h2hRandomPairBtn" class="btn btn-ghost btn-sm" type="button">Random Pair</button>
+          </div>
+
+          <div class="h2h-pickers">
+            <div class="field-group">
+              <label for="h2hArtistASelect" class="field-label">Artist 1 (Left)</label>
+              <select id="h2hArtistASelect" class="select-input h2h-select"></select>
+            </div>
+            <div class="h2h-vs-label">VS</div>
+            <div class="field-group">
+              <label for="h2hArtistBSelect" class="field-label">Artist 2 (Right)</label>
+              <select id="h2hArtistBSelect" class="select-input h2h-select"></select>
+            </div>
+          </div>
+
+          <div class="h2h-controls-row">
+            <div class="field-group grow">
+              <label for="h2hRoundsSelect" class="field-label">Matchup Length</label>
+              <select id="h2hRoundsSelect" class="select-input">
+                <option value="5">Best of 5 (Top 5 each)</option>
+                <option value="10" selected>Best of 10 (Top 10 each)</option>
+              </select>
+            </div>
+            <button id="startH2hBtn" class="btn btn-primary h2h-start-btn" type="button">Start H2H</button>
+          </div>
+        </div>
+
+        <!-- LIVE H2H SCOREBOARD -->
+        <div id="h2hScoreboard" class="surface h2h-scoreboard hidden">
+          <div class="h2h-score-row">
+            <span id="h2hScoreNameA" class="h2h-team">Artist A</span>
+            <span class="h2h-score-pill mono">
+              <strong id="h2hScoreA">0</strong>
+              <span class="muted">:</span>
+              <strong id="h2hScoreB">0</strong>
+            </span>
+            <span id="h2hScoreNameB" class="h2h-team h2h-team-right">Artist B</span>
+          </div>
+          <div class="h2h-score-meta">
+            <span id="h2hRoundLabel" class="small muted">Round 1 of 10 · #1 Most Played vs #1 Most Played</span>
+            <button id="h2hResetBtn" class="btn btn-ghost btn-sm" type="button">Change Artists</button>
+          </div>
+        </div>
+
+        <!-- H2H FINALE SUMMARY -->
+        <div id="h2hSummaryCard" class="surface h2h-summary hidden"></div>
 
         <!-- Empty Arena State -->
         <div id="arenaEmpty" class="surface empty-arena">

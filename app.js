@@ -79,6 +79,45 @@
     { id: "demo_24", name: "Self Control", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, pool: "indie", color: "#3b6e52", vibe: "R&B ballad · 78 BPM", notes: [207.7, 261.6, 311.1, 415.3] }
   ];
 
+  // Top 5 tracks per Demo artist ordered by Spotify popularity/streams for H2H Mode
+  const DEMO_H2H_CATALOG = {
+    da_dp: [
+      { id: "demo_03", name: "Get Lucky", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_pw", name: "Pharrell Williams" }], album: { id: "dal_ram", name: "Random Access Memories" }, color: "#8c6d3f", vibe: "Disco funk · #1 Hit", notes: [246.9, 293.7, 370.0, 493.9] },
+      { id: "demo_02", name: "Instant Crush", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_jc", name: "Julian Casablancas" }], album: { id: "dal_ram", name: "Random Access Memories" }, color: "#8c6d3f", vibe: "Electro-rock · #2 Hit", notes: [293.7, 349.2, 440.0, 523.3] },
+      { id: "demo_h_dp3", name: "One More Time", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #3 Hit", notes: [261.6, 329.6, 392.0, 523.3] },
+      { id: "demo_25", name: "Around the World", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #4 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
+      { id: "demo_04", name: "Digital Love", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #5 Hit", notes: [220.0, 277.2, 329.6, 440.0] }
+    ],
+    da_ti: [
+      { id: "demo_09", name: "The Less I Know The Better", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Psych-pop · #1 Hit", notes: [277.2, 329.6, 415.3, 493.9] },
+      { id: "demo_10", name: "Let It Happen", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Neo-psychedelia · #2 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
+      { id: "demo_h_ti3", name: "Borderline", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Psych-pop · #3 Hit", notes: [246.9, 329.6, 392.0, 493.9] },
+      { id: "demo_h_ti4", name: "Eventually", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Synth-rock · #4 Hit", notes: [261.6, 311.1, 392.0, 466.2] },
+      { id: "demo_08", name: "Breathe Deeper", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Psychedelic disco · #5 Hit", notes: [261.6, 311.1, 392.0, 466.2] }
+    ],
+    da_rh: [
+      { id: "demo_h_rh1", name: "Creep", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_ph", name: "Pablo Honey" }, color: "#7a5338", vibe: "Alt rock · #1 Hit", notes: [196.0, 246.9, 293.7, 392.0] },
+      { id: "demo_h_rh2", name: "No Surprises", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_okc", name: "OK Computer" }, color: "#446078", vibe: "Art rock · #2 Hit", notes: [261.6, 329.6, 392.0, 440.0] },
+      { id: "demo_h_rh3", name: "Karma Police", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_okc", name: "OK Computer" }, color: "#446078", vibe: "Alt rock · #3 Hit", notes: [220.0, 261.6, 329.6, 392.0] },
+      { id: "demo_11", name: "Weird Fishes / Arpeggi", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Art rock · #4 Hit", notes: [246.9, 293.7, 370.0, 440.0] },
+      { id: "demo_12", name: "Reckoner", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Art rock · #5 Hit", notes: [246.9, 329.6, 392.0, 493.9] }
+    ],
+    da_fo: [
+      { id: "demo_17", name: "Pink + White", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Neo-soul · #1 Hit", notes: [220.0, 277.2, 329.6, 415.3] },
+      { id: "demo_16", name: "Nights", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Alt R&B · #2 Hit", notes: [261.6, 311.1, 392.0, 523.3] },
+      { id: "demo_h_fo3", name: "Thinkin Bout You", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "R&B · #3 Hit", notes: [246.9, 293.7, 370.0, 493.9] },
+      { id: "demo_24", name: "Self Control", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "R&B ballad · #4 Hit", notes: [207.7, 261.6, 311.1, 415.3] },
+      { id: "demo_h_fo5", name: "Lost", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "Alt R&B · #5 Hit", notes: [261.6, 329.6, 392.0, 493.9] }
+    ],
+    da_am: [
+      { id: "demo_18", name: "Do I Wanna Know?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Indie rock · #1 Hit", notes: [196.0, 233.1, 293.7, 392.0] },
+      { id: "demo_h_am2", name: "505", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_fwn", name: "Favourite Worst Nightmare" }, color: "#504658", vibe: "Indie rock · #2 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
+      { id: "demo_h_am3", name: "Why'd You Only Call Me When You're High?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Indie rock · #3 Hit", notes: [233.1, 293.7, 349.2, 466.2] },
+      { id: "demo_h_am4", name: "R U Mine?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Garage rock · #4 Hit", notes: [207.7, 246.9, 329.6, 415.3] },
+      { id: "demo_h_am5", name: "Fluorescent Adolescent", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_fwn", name: "Favourite Worst Nightmare" }, color: "#504658", vibe: "Indie rock · #5 Hit", notes: [246.9, 311.1, 370.0, 493.9] }
+    ]
+  };
+
   let activeAudioCtx = null;
   let activeAudioTimer = null;
   let playingDemoTrackId = null;
@@ -107,7 +146,8 @@
     }
     stopDemoAudio();
 
-    const meta = [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS].find(t => t.id === trackId);
+    const allH2hDemo = Object.values(DEMO_H2H_CATALOG).flat();
+    const meta = [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS, ...allH2hDemo].find(t => t.id === trackId);
     if (!meta) return;
 
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -155,9 +195,12 @@
   // =========================================================
   let isDemoMode = false;
   let currentUser = null;
+  let battleMode = "pool";      // "pool" | "h2h"
+  let h2hState = null;          // active Artist H2H series
+  let h2hArtistsList = [];      // [{ id, name, source }]
   let activePool = [];          // array of song IDs currently battling
   let currentPair = null;       // [idA, idB]
-  let undoStack = [];           // [{ pair, snapshot }]
+  let undoStack = [];           // [{ pair, snapshot, h2hSnapshot }]
   let recentPairs = [];         // ["a|b", ...] cooldown queue
   let recentTrackIds = [];      // last shown track IDs
   let searchedSimilarArtists = new Set();
@@ -723,7 +766,8 @@
     // Save snapshot for Undo
     undoStack.push({
       pair: [idA, idB],
-      snapshot: JSON.stringify(state)
+      snapshot: JSON.stringify(state),
+      h2hSnapshot: h2hState ? JSON.stringify(h2hState) : null
     });
     if (undoStack.length > MAX_UNDO) undoStack.shift();
 
@@ -791,6 +835,17 @@
     entry.albumDelta = albumDelta;
     sessionBattles += 1;
 
+    if (battleMode === "h2h" && h2hState && !h2hState.finished) {
+      const round = h2hState.rounds[h2hState.idx];
+      if (round) {
+        round.scoreA = scoreA;
+        if (scoreA === 1) h2hState.scoreA += 1;
+        else if (scoreA === 0) h2hState.scoreB += 1;
+        else h2hState.ties += 1;
+        h2hState.idx += 1;
+      }
+    }
+
     saveState();
     if (navigator.vibrate) navigator.vibrate(10);
     showDeltaToast(songA, songB, scoreA, songDelta, artistDelta, albumDelta);
@@ -804,15 +859,24 @@
     if (!last) return;
     stopDemoAudio();
     state = JSON.parse(last.snapshot);
-    sessionBattles = Math.max(0, sessionBattles - 1);
+    h2hState = last.h2hSnapshot ? JSON.parse(last.h2hSnapshot) : null;
+    if (!last.wasSkip) {
+      sessionBattles = Math.max(0, sessionBattles - 1);
+    }
     saveState();
     if (navigator.vibrate) navigator.vibrate(8);
     currentPair = last.pair;
+    if (battleMode === "h2h" && h2hState) {
+      document.getElementById("h2hSummaryCard").classList.add("hidden");
+      document.getElementById("h2hScoreboard").classList.remove("hidden");
+      document.getElementById("arenaContainer").classList.remove("hidden");
+      renderH2hScoreboard();
+    }
     renderArena();
     updatePoolMeta();
     document.getElementById("undoBtn").disabled = undoStack.length === 0;
     const toast = document.getElementById("deltaToast");
-    toast.innerHTML = `<span>Reverted last battle. Ratings restored.</span>`;
+    toast.innerHTML = `<span>${last.wasSkip ? "Reverted skip." : "Reverted last battle. Ratings restored."}</span>`;
     toast.classList.add("show");
   }
 
@@ -1023,6 +1087,31 @@
 
   function nextMatch(forcedFirstId = null) {
     stopDemoAudio();
+    if (battleMode === "h2h") {
+      if (!h2hState) {
+        currentPair = null;
+        document.getElementById("arenaContainer").classList.add("hidden");
+        document.getElementById("h2hScoreboard").classList.add("hidden");
+        document.getElementById("h2hSummaryCard").classList.add("hidden");
+        return;
+      }
+      if (h2hState.idx >= h2hState.rounds.length) {
+        h2hState.finished = true;
+        currentPair = null;
+        renderH2hSummary();
+        return;
+      }
+      const round = h2hState.rounds[h2hState.idx];
+      currentPair = [round.songAId, round.songBId];
+      document.getElementById("arenaEmpty").classList.add("hidden");
+      document.getElementById("h2hSummaryCard").classList.add("hidden");
+      document.getElementById("h2hScoreboard").classList.remove("hidden");
+      document.getElementById("arenaContainer").classList.remove("hidden");
+      renderH2hScoreboard();
+      renderArena();
+      return;
+    }
+
     currentPair = pickPair(forcedFirstId);
     if (!currentPair) {
       document.getElementById("arenaContainer").classList.add("hidden");
@@ -1032,6 +1121,26 @@
     document.getElementById("arenaEmpty").classList.add("hidden");
     document.getElementById("arenaContainer").classList.remove("hidden");
     renderArena();
+  }
+
+  function skipCurrentMatch() {
+    if (battleMode === "h2h" && h2hState && !h2hState.finished) {
+      undoStack.push({
+        pair: currentPair ? [...currentPair] : null,
+        snapshot: JSON.stringify(state),
+        h2hSnapshot: JSON.stringify(h2hState),
+        wasSkip: true
+      });
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      const round = h2hState.rounds[h2hState.idx];
+      if (round) {
+        round.scoreA = null;
+        round.skipped = true;
+        h2hState.idx += 1;
+      }
+      document.getElementById("undoBtn").disabled = undoStack.length === 0;
+    }
+    nextMatch();
   }
 
   function queueSongForBattle(songId) {
@@ -1046,9 +1155,392 @@
         if (activePool.length >= 20) break;
       }
     }
+    switchBattleMode("pool");
     switchTab("battle");
     updatePoolMeta();
     nextMatch(songId);
+  }
+
+  // =========================================================
+  // ARTIST H2H MODE (TOP TRACKS BY POPULARITY)
+  // =========================================================
+  const DEMO_H2H_ARTISTS = [
+    { id: "da_dp", name: "Daft Punk", tag: "Top Artist" },
+    { id: "da_ti", name: "Tame Impala", tag: "Top Artist" },
+    { id: "da_rh", name: "Radiohead", tag: "Top Artist" },
+    { id: "da_fo", name: "Frank Ocean", tag: "Top Artist" },
+    { id: "da_am", name: "Arctic Monkeys", tag: "Top Artist" }
+  ];
+
+  function updateH2hUiState() {
+    const setupEl = document.getElementById("h2hSetupPanel");
+    const boardEl = document.getElementById("h2hScoreboard");
+    const summaryEl = document.getElementById("h2hSummaryCard");
+    const arenaEl = document.getElementById("arenaContainer");
+    const emptyEl = document.getElementById("arenaEmpty");
+
+    if (battleMode !== "h2h") {
+      setupEl.classList.add("hidden");
+      boardEl.classList.add("hidden");
+      summaryEl.classList.add("hidden");
+      return;
+    }
+
+    emptyEl.classList.add("hidden");
+    if (!h2hState) {
+      setupEl.classList.remove("hidden");
+      boardEl.classList.add("hidden");
+      summaryEl.classList.add("hidden");
+      arenaEl.classList.add("hidden");
+    } else if (h2hState.finished) {
+      setupEl.classList.add("hidden");
+      boardEl.classList.remove("hidden");
+      arenaEl.classList.add("hidden");
+      summaryEl.classList.remove("hidden");
+    } else {
+      setupEl.classList.add("hidden");
+      boardEl.classList.remove("hidden");
+      summaryEl.classList.add("hidden");
+      arenaEl.classList.remove("hidden");
+    }
+  }
+
+  function switchBattleMode(mode) {
+    battleMode = mode === "h2h" ? "h2h" : "pool";
+    document.querySelectorAll(".subnav-btn[data-battle-mode]").forEach(btn => {
+      const active = btn.dataset.battleMode === battleMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    const poolToolbar = document.getElementById("poolToolbar");
+    poolToolbar.classList.toggle("hidden", battleMode === "h2h");
+    document.getElementById("deltaToast").classList.remove("show");
+
+    updateH2hUiState();
+
+    if (battleMode === "h2h") {
+      populateH2hArtists();
+      if (h2hState && h2hState.finished) renderH2hSummary();
+      else if (h2hState) nextMatch();
+    } else {
+      updatePoolMeta();
+      nextMatch();
+    }
+  }
+
+  function renderH2hSelectOptions() {
+    const selA = document.getElementById("h2hArtistASelect");
+    const selB = document.getElementById("h2hArtistBSelect");
+    const prevA = selA.value;
+    const prevB = selB.value;
+
+    if (h2hArtistsList.length === 0) {
+      const emptyOpt = `<option value="">No top artists found yet</option>`;
+      selA.innerHTML = emptyOpt;
+      selB.innerHTML = emptyOpt;
+      return;
+    }
+
+    const optsHtml = h2hArtistsList.map(a =>
+      `<option value="${esc(a.id)}">${esc(a.name)}${a.tag ? ` (${esc(a.tag)})` : ""}</option>`
+    ).join("");
+
+    selA.innerHTML = optsHtml;
+    selB.innerHTML = optsHtml;
+
+    if (prevA && h2hArtistsList.some(a => a.id === prevA)) selA.value = prevA;
+    else selA.value = h2hArtistsList[0].id;
+
+    if (prevB && h2hArtistsList.some(a => a.id === prevB) && prevB !== selA.value) {
+      selB.value = prevB;
+    } else if (h2hArtistsList.length > 1) {
+      const fallbackB = h2hArtistsList.find(a => a.id !== selA.value) || h2hArtistsList[1];
+      selB.value = fallbackB.id;
+    }
+  }
+
+  async function populateH2hArtists(forceReload = false) {
+    if (h2hArtistsList.length > 0 && !forceReload) {
+      renderH2hSelectOptions();
+      return;
+    }
+
+    if (isDemoMode) {
+      h2hArtistsList = DEMO_H2H_ARTISTS.filter(a => !isArtistBlocked(a.id));
+      renderH2hSelectOptions();
+      return;
+    }
+
+    const selA = document.getElementById("h2hArtistASelect");
+    const selB = document.getElementById("h2hArtistBSelect");
+    selA.innerHTML = `<option value="">Loading your Top Artists...</option>`;
+    selB.innerHTML = `<option value="">Loading your Top Artists...</option>`;
+
+    try {
+      const boostMap = await getTopArtistBoostSet();
+      const byName = new Map();
+
+      const sortedTop = [...boostMap.values()].sort(
+        (a, b) => b.boost - a.boost || a.name.localeCompare(b.name)
+      );
+      for (const a of sortedTop) {
+        if (!a?.name || isArtistBlocked(a.id)) continue;
+        const key = a.name.toLowerCase();
+        if (byName.has(key)) continue;
+        byName.set(key, {
+          id: a.id || `top_${key}`,
+          name: a.name,
+          tag: a.boost >= 6 ? "Top Artist" : "Followed"
+        });
+      }
+
+      // Supplement with artists already known in the user's library
+      const libArtists = Object.values(state.artists)
+        .filter(a => a?.name && !isArtistBlocked(a.id) && !String(a.id).startsWith("unknown"))
+        .sort((a, b) => (b.ratedSongsCount || 0) - (a.ratedSongsCount || 0) || b.elo - a.elo);
+      for (const a of libArtists) {
+        const key = a.name.toLowerCase();
+        if (byName.has(key)) continue;
+        byName.set(key, { id: a.id, name: a.name, tag: "Library" });
+        if (byName.size >= 60) break;
+      }
+
+      h2hArtistsList = [...byName.values()];
+    } catch {
+      h2hArtistsList = [];
+    }
+
+    renderH2hSelectOptions();
+  }
+
+  function pickRandomH2hPair() {
+    if (h2hArtistsList.length < 2) {
+      showStatus("Need at least 2 artists to randomize an H2H matchup.", true);
+      return;
+    }
+    const i = Math.floor(Math.random() * h2hArtistsList.length);
+    let j = Math.floor(Math.random() * (h2hArtistsList.length - 1));
+    if (j >= i) j++;
+    document.getElementById("h2hArtistASelect").value = h2hArtistsList[i].id;
+    document.getElementById("h2hArtistBSelect").value = h2hArtistsList[j].id;
+  }
+
+  async function fetchArtistTopSongsOrdered(artist, maxCount) {
+    if (isDemoMode) {
+      const list = DEMO_H2H_CATALOG[artist.id] || [];
+      return list
+        .filter(t => !isSongBlocked({ id: t.id, artistIds: [artist.id], primaryArtistId: artist.id }))
+        .slice(0, maxCount)
+        .map(t => ({ ...t, type: "track", isDemo: true }));
+    }
+
+    const collectCleanHits = (rawTracks) => {
+      const seenKeys = new Set();
+      const primary = [];
+      const secondary = [];
+      const targetName = artist.name.toLowerCase();
+
+      for (const t of rawTracks) {
+        if (!t || !t.id || (t.type && t.type !== "track")) continue;
+        const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
+        const matchesArtist =
+          artistIds.includes(artist.id) ||
+          (t.artists || []).some(a => a.name && a.name.toLowerCase() === targetName);
+        if (!matchesArtist) continue;
+        if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
+
+        const key = normalizeTitleKey(t.name) || t.id;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+
+        if (isNoisyTrackVariant(t.name)) secondary.push(t);
+        else primary.push(t);
+      }
+
+      const merged = [...primary, ...secondary];
+      if (merged.some(t => typeof t.popularity === "number")) {
+        merged.sort((a, b) => (b.popularity ?? -1) - (a.popularity ?? -1));
+      }
+      return merged.slice(0, maxCount);
+    };
+
+    // 1. Try /artists/{id}/top-tracks when available
+    if (artist.id && !String(artist.id).startsWith("lib_") && !String(artist.id).startsWith("top_") && !String(artist.id).startsWith("local_")) {
+      try {
+        const data = await spotifyFetch(`https://api.spotify.com/v1/artists/${encodeURIComponent(artist.id)}/top-tracks?market=from_token`);
+        const hits = collectCleanHits(data.tracks || []);
+        if (hits.length >= Math.min(2, maxCount)) return hits;
+      } catch {
+        // Removed on 2026 Development-Mode apps; fall back cleanly to popularity-ordered search
+      }
+    }
+
+    // 2. Catalog Search fallback (ordered by Spotify hit relevance / popularity, limit=10 max per request)
+    const rawPool = [];
+    for (const offset of [0, 10]) {
+      const q = encodeURIComponent(`artist:"${artist.name}"`);
+      const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${offset}`);
+      rawPool.push(...(data.tracks?.items || []));
+      if (collectCleanHits(rawPool).length >= maxCount || (data.tracks?.items || []).length < 10) break;
+    }
+
+    return collectCleanHits(rawPool);
+  }
+
+  async function startH2hSeries() {
+    const idA = document.getElementById("h2hArtistASelect").value;
+    const idB = document.getElementById("h2hArtistBSelect").value;
+    if (!idA || !idB) {
+      showStatus("Select two artists first.", true);
+      return;
+    }
+    if (idA === idB) {
+      showStatus("Pick two different artists to go head-to-head.", true);
+      return;
+    }
+
+    const artistA = h2hArtistsList.find(a => a.id === idA);
+    const artistB = h2hArtistsList.find(a => a.id === idB);
+    if (!artistA || !artistB) {
+      showStatus("Could not resolve selected artists.", true);
+      return;
+    }
+
+    const maxRounds = parseInt(document.getElementById("h2hRoundsSelect").value, 10) || 10;
+    const startBtn = document.getElementById("startH2hBtn");
+    startBtn.disabled = true;
+    showStatus(`Loading top hits for ${artistA.name} vs ${artistB.name}...`);
+
+    try {
+      const [tracksA, tracksB] = await Promise.all([
+        fetchArtistTopSongsOrdered(artistA, maxRounds),
+        fetchArtistTopSongsOrdered(artistB, maxRounds)
+      ]);
+
+      const count = Math.min(tracksA.length, tracksB.length, maxRounds);
+      if (count < 1) {
+        showStatus("Could not find enough playable hits for one of the selected artists.", true);
+        return;
+      }
+
+      const rounds = [];
+      for (let i = 0; i < count; i++) {
+        const songAId = ensureTrackInState(tracksA[i]);
+        const songBId = ensureTrackInState(tracksB[i]);
+        if (songAId && songBId) {
+          rounds.push({
+            roundNum: rounds.length + 1,
+            rankA: i + 1,
+            rankB: i + 1,
+            songAId,
+            songBId,
+            scoreA: null,
+            skipped: false
+          });
+        }
+      }
+
+      if (rounds.length < 1) {
+        showStatus("Could not initialize H2H rounds.", true);
+        return;
+      }
+
+      h2hState = {
+        artistAId: artistA.id,
+        artistAName: artistA.name,
+        artistBId: artistB.id,
+        artistBName: artistB.name,
+        rounds,
+        idx: 0,
+        scoreA: 0,
+        scoreB: 0,
+        ties: 0,
+        finished: false
+      };
+
+      undoStack = [];
+      document.getElementById("undoBtn").disabled = true;
+      saveState();
+      hideStatus();
+      updateH2hUiState();
+      nextMatch();
+    } catch (err) {
+      showStatus(`Failed to start H2H: ${err.message}`, true);
+    } finally {
+      startBtn.disabled = false;
+    }
+  }
+
+  function renderH2hScoreboard() {
+    if (!h2hState) return;
+    document.getElementById("h2hScoreNameA").textContent = h2hState.artistAName;
+    document.getElementById("h2hScoreNameB").textContent = h2hState.artistBName;
+    document.getElementById("h2hScoreA").textContent = h2hState.scoreA;
+    document.getElementById("h2hScoreB").textContent = h2hState.scoreB;
+
+    const labelEl = document.getElementById("h2hRoundLabel");
+    if (h2hState.finished) {
+      labelEl.textContent = `Final · ${h2hState.rounds.length} Rounds${h2hState.ties ? ` (${h2hState.ties} tied)` : ""}`;
+    } else {
+      const r = h2hState.rounds[h2hState.idx];
+      labelEl.textContent = `Round ${r.roundNum} of ${h2hState.rounds.length} · #${r.rankA} Most Played vs #${r.rankB} Most Played`;
+    }
+  }
+
+  function renderH2hSummary() {
+    if (!h2hState) return;
+    updateH2hUiState();
+    renderH2hScoreboard();
+
+    let bannerTitle;
+    if (h2hState.scoreA > h2hState.scoreB) {
+      bannerTitle = `🏆 ${esc(h2hState.artistAName)} wins ${h2hState.scoreA}–${h2hState.scoreB}`;
+    } else if (h2hState.scoreB > h2hState.scoreA) {
+      bannerTitle = `🏆 ${esc(h2hState.artistBName)} wins ${h2hState.scoreB}–${h2hState.scoreA}`;
+    } else {
+      bannerTitle = `🤝 Draw: ${h2hState.scoreA}–${h2hState.scoreB}`;
+    }
+
+    const roundsHtml = h2hState.rounds.map(r => {
+      const sA = state.songs[r.songAId];
+      const sB = state.songs[r.songBId];
+      const clsA = r.scoreA === 1 ? "won" : "";
+      const clsB = r.scoreA === 0 ? "won" : "";
+      const mid = r.skipped ? "Skip" : (r.scoreA === 0.5 ? "Tie" : (r.scoreA === 1 ? "◀" : "▶"));
+      return `
+        <div class="h2h-round-item">
+          <span class="mono muted">#${r.rankA}</span>
+          <span class="h2h-round-song ${clsA}" title="${esc(sA?.name || "")}">${esc(sA?.name || "—")}</span>
+          <span class="mono small muted">${mid}</span>
+          <span class="h2h-round-song right ${clsB}" title="${esc(sB?.name || "")}">${esc(sB?.name || "—")}</span>
+        </div>
+      `;
+    }).join("");
+
+    const summaryEl = document.getElementById("h2hSummaryCard");
+    summaryEl.innerHTML = `
+      <div class="h2h-winner-banner">
+        <h2>${bannerTitle}</h2>
+        <p class="small muted">${h2hState.rounds.length} top hits compared · Every vote also updated global Elo</p>
+      </div>
+      <div class="h2h-rounds-list">${roundsHtml}</div>
+      <div class="flex-between" style="gap:8px;">
+        <button id="h2hRematchBtn" class="btn btn-primary" type="button">Rematch</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="h2hNewArtistsBtn" class="btn btn-secondary" type="button">Change Artists</button>
+          <button id="h2hToPoolBtn" class="btn btn-ghost" type="button">Song Pool</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("h2hRematchBtn").addEventListener("click", startH2hSeries);
+    document.getElementById("h2hNewArtistsBtn").addEventListener("click", () => {
+      h2hState = null;
+      currentPair = null;
+      updateH2hUiState();
+    });
+    document.getElementById("h2hToPoolBtn").addEventListener("click", () => switchBattleMode("pool"));
   }
 
   // =========================================================
@@ -2284,9 +2776,16 @@
       ? `<a href="${esc(song.url)}" target="_blank" rel="noopener">${esc(song.name)}</a>`
       : esc(song.name);
 
+    const activeH2hRound = battleMode === "h2h" && h2hState && !h2hState.finished
+      ? h2hState.rounds[h2hState.idx]
+      : null;
+    const hitRank = activeH2hRound ? (side === "A" ? activeH2hRound.rankA : activeH2hRound.rankB) : null;
+    const hitBadgeHtml = hitRank ? `<span class="stat-chip hit-rank">#${hitRank} Hit</span>` : "";
+
     const eloRowHtml = blind
-      ? `<span class="stat-chip blind">Blind Mode active — ratings hidden until vote</span>`
+      ? `${hitBadgeHtml}<span class="stat-chip blind">Blind Mode active — ratings hidden until vote</span>`
       : `
+        ${hitBadgeHtml}
         <span class="stat-chip">Song <strong>${song.elo}</strong> (${song.wins}W-${song.losses}L)</span>
         ${isArtistQualified(art) ? `<span class="stat-chip">Artist <strong>${art.elo}</strong></span>` : ""}
         ${isAlbumQualified(alb) ? `<span class="stat-chip">Album <strong>${alb.elo}</strong></span>` : ""}
@@ -2981,7 +3480,7 @@
     } else {
       renderRankingTab("albums", "Album Rankings", state.albums, "album");
     }
-    document.querySelectorAll(".subnav-btn").forEach(b => {
+    document.querySelectorAll(".subnav-btn[data-rank-kind]").forEach(b => {
       const active = b.dataset.rankKind === currentRankingKind;
       b.classList.toggle("active", active);
       b.setAttribute("aria-selected", active ? "true" : "false");
@@ -3025,6 +3524,10 @@
     currentPair = null;
     undoStack = [];
     sessionBattles = 0;
+    battleMode = "pool";
+    h2hState = null;
+    cachedTopArtistNames = null;
+    h2hArtistsList = [];
 
     document.getElementById("loginView").classList.add("hidden");
     document.getElementById("appView").classList.remove("hidden");
@@ -3036,6 +3539,7 @@
     document.getElementById("blindModeToggle").checked = Boolean(state.settings.blindMode);
     document.getElementById("undoBtn").disabled = true;
 
+    switchBattleMode("pool");
     switchTab("battle");
     updatePoolMeta();
 
@@ -3093,11 +3597,40 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    document.querySelectorAll(".subnav-btn").forEach(btn => {
+    document.querySelectorAll(".subnav-btn[data-rank-kind]").forEach(btn => {
       btn.addEventListener("click", () => {
         currentRankingKind = btn.dataset.rankKind;
         renderActiveRanking();
       });
+    });
+
+    document.querySelectorAll(".subnav-btn[data-battle-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        switchBattleMode(btn.dataset.battleMode);
+      });
+    });
+
+    document.getElementById("h2hRandomPairBtn").addEventListener("click", pickRandomH2hPair);
+    document.getElementById("startH2hBtn").addEventListener("click", startH2hSeries);
+    document.getElementById("h2hResetBtn").addEventListener("click", () => {
+      h2hState = null;
+      currentPair = null;
+      updateH2hUiState();
+    });
+
+    document.getElementById("h2hArtistASelect").addEventListener("change", e => {
+      const selB = document.getElementById("h2hArtistBSelect");
+      if (e.target.value && selB.value === e.target.value && h2hArtistsList.length > 1) {
+        const alt = h2hArtistsList.find(a => a.id !== e.target.value);
+        if (alt) selB.value = alt.id;
+      }
+    });
+    document.getElementById("h2hArtistBSelect").addEventListener("change", e => {
+      const selA = document.getElementById("h2hArtistASelect");
+      if (e.target.value && selA.value === e.target.value && h2hArtistsList.length > 1) {
+        const alt = h2hArtistsList.find(a => a.id !== e.target.value);
+        if (alt) selA.value = alt.id;
+      }
     });
 
     document.getElementById("togglePoolOptionsBtn").addEventListener("click", e => {
@@ -3125,7 +3658,7 @@
     });
 
     document.getElementById("tieBtn").addEventListener("click", () => recordBattle(0.5));
-    document.getElementById("skipBtn").addEventListener("click", () => nextMatch());
+    document.getElementById("skipBtn").addEventListener("click", skipCurrentMatch);
     document.getElementById("undoBtn").addEventListener("click", undoLastBattle);
 
     // Settings & Data Tab
@@ -3212,10 +3745,12 @@
           undoStack = [];
           activePool = [];
           currentPair = null;
+          h2hState = null;
           sessionBattles = 0;
           saveState();
           document.getElementById("arenaContainer").classList.add("hidden");
-          document.getElementById("arenaEmpty").classList.remove("hidden");
+          if (battleMode === "h2h") updateH2hUiState();
+          else document.getElementById("arenaEmpty").classList.remove("hidden");
           renderDataTab();
           updatePoolMeta();
           showStatus("All Elo ratings have been reset.", false, true);
@@ -3311,7 +3846,7 @@
       if (e.key === "ArrowLeft" || k === "a") { e.preventDefault(); recordBattle(1); }
       else if (e.key === "ArrowRight" || k === "d") { e.preventDefault(); recordBattle(0); }
       else if (k === "t") { e.preventDefault(); recordBattle(0.5); }
-      else if (k === "s") { e.preventDefault(); nextMatch(); }
+      else if (k === "s") { e.preventDefault(); skipCurrentMatch(); }
       else if (k === "z") { e.preventDefault(); undoLastBattle(); }
       else if (k === "b") {
         e.preventDefault();
