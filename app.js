@@ -2152,10 +2152,6 @@
   }
 
   let cachedTopArtistNames = null;
-  let similarContext = {
-    items: [],
-    selectedIds: new Set()
-  };
 
   function normalizeTitleKey(name) {
     return String(name || "")
@@ -2256,59 +2252,7 @@
     return pool.sort((a, b) => (b.score + Math.random() * 2.5) - (a.score + Math.random() * 2.5));
   }
 
-  function renderSimilarPickerList() {
-    const listEl = document.getElementById("similarPickerList");
-    const addBtn = document.getElementById("similarAddSelectedBtn");
-    if (!listEl || !addBtn) return;
-
-    if (similarContext.items.length === 0) {
-      listEl.innerHTML = `<p class="small muted">No new clean suggestions found for this batch. Tap <strong>New Batch</strong> to check more artists.</p>`;
-      addBtn.disabled = true;
-      addBtn.textContent = "Add Selected (0)";
-      return;
-    }
-
-    listEl.innerHTML = similarContext.items.map(t => {
-      const checked = similarContext.selectedIds.has(t.id) ? "checked" : "";
-      const artistLabel = (t.artists || []).map(a => a.name).join(", ");
-      const imgUrl = t.album?.images?.[0]?.url || "";
-      const thumbHtml = imgUrl
-        ? `<img class="thumb" src="${esc(imgUrl)}" alt="" loading="lazy" />`
-        : renderCoverHtml({ name: t.name, color: t.color }, "thumb");
-      return `
-        <label class="picker-row">
-          <input type="checkbox" data-similar-id="${esc(t.id)}" ${checked} />
-          ${thumbHtml}
-          <div class="picker-info">
-            <div class="picker-title">${esc(t.name)}</div>
-            <div class="picker-sub">${esc(artistLabel)}${t.album?.name ? ` · ${esc(t.album.name)}` : ""}</div>
-          </div>
-        </label>
-      `;
-    }).join("");
-
-    listEl.querySelectorAll("[data-similar-id]").forEach(cb => {
-      cb.addEventListener("change", e => {
-        const id = e.target.dataset.similarId;
-        if (e.target.checked) similarContext.selectedIds.add(id);
-        else similarContext.selectedIds.delete(id);
-        updateSimilarSelectedCount();
-      });
-    });
-    updateSimilarSelectedCount();
-  }
-
-  function updateSimilarSelectedCount() {
-    const addBtn = document.getElementById("similarAddSelectedBtn");
-    if (!addBtn) return;
-    const n = similarContext.selectedIds.size;
-    addBtn.disabled = n === 0;
-    addBtn.textContent = `Add Selected (${n})`;
-  }
-
-  function closeSimilarModal() {
-    document.getElementById("similarModalBackdrop").classList.add("hidden");
-  }
+  const SIMILAR_BATCH_TARGET = 50;
 
   async function addSimilarSongsToPool() {
     if (activePool.length === 0) {
@@ -2319,74 +2263,117 @@
     const existingTitleKeys = new Set(
       activePool.map(id => normalizeTitleKey(state.songs[id]?.name)).filter(Boolean)
     );
+    const seenIds = new Set(activePool);
 
     if (isDemoMode) {
-      const candidates = DEMO_BONUS_TRACKS
-        .map(t => ({ ...t, isDemo: true, type: "track" }))
-        .filter(t => !activePool.includes(t.id) && !isSongBlocked({ id: t.id, artistIds: t.artists.map(a => a.id) }));
-      similarContext = { items: candidates, selectedIds: new Set() };
-      document.getElementById("similarModalSubtitle").textContent = "Tap the demo tracks you want to add:";
-      document.getElementById("similarModalBackdrop").classList.remove("hidden");
-      renderSimilarPickerList();
+      const demoAll = [
+        ...DEMO_BONUS_TRACKS,
+        ...Object.values(DEMO_H2H_CATALOG).flat(),
+        ...DEMO_TRACKS
+      ];
+      const candidates = [];
+      for (const t of demoAll) {
+        if (seenIds.has(t.id)) continue;
+        const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
+        if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
+        const titleKey = normalizeTitleKey(t.name);
+        if (titleKey && existingTitleKeys.has(titleKey)) continue;
+        seenIds.add(t.id);
+        if (titleKey) existingTitleKeys.add(titleKey);
+        candidates.push({ ...t, isDemo: true, type: "track" });
+        if (candidates.length >= SIMILAR_BATCH_TARGET) break;
+      }
+
+      if (candidates.length === 0) {
+        showStatus("All available demo tracks are already in your pool.", false);
+        return;
+      }
+      ingestTracksIntoPool(candidates, true);
       return;
     }
 
-    showStatus("Finding top clean hits from your heavy-rotation artists...");
-    const topArtistSet = await getTopArtistBoostSet();
-    const rankedArtists = getWeightedArtistsForSimilar(topArtistSet);
-
-    let candidates = rankedArtists.filter(a => !searchedSimilarArtists.has(a.name));
-    if (candidates.length === 0) {
-      searchedSimilarArtists.clear();
-      candidates = rankedArtists;
-    }
-
-    const sample = candidates.slice(0, 5);
-    const suggestions = [];
-    const seenIds = new Set(activePool);
+    const btn = document.getElementById("expandSimilarBtn");
+    if (btn) btn.disabled = true;
+    showStatus(`Adding up to ${SIMILAR_BATCH_TARGET} similar songs from your top artists...`);
 
     try {
-      for (const artist of sample) {
-        searchedSimilarArtists.add(artist.name);
-        const q = encodeURIComponent(`artist:"${artist.name}"`);
-        // Spotify 2026 Search limit max is 10
-        const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10`);
-        let perArtistAdded = 0;
-
-        for (const t of data.tracks?.items || []) {
-          if (!t?.id || seenIds.has(t.id)) continue;
-          const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
-          if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
-          if (isNoisyTrackVariant(t.name)) continue;
-
-          const titleKey = normalizeTitleKey(t.name);
-          if (titleKey && existingTitleKeys.has(titleKey)) continue;
-
-          seenIds.add(t.id);
-          if (titleKey) existingTitleKeys.add(titleKey);
-          suggestions.push(t);
-          perArtistAdded += 1;
-          if (perArtistAdded >= 2) break; // Top 2 clean hits per artist, not 10 album cuts
-        }
-        if (suggestions.length >= 12) break;
+      const topArtistSet = await getTopArtistBoostSet();
+      const rankedArtists = getWeightedArtistsForSimilar(topArtistSet);
+      if (rankedArtists.length === 0) {
+        showStatus("Could not find weighted artists to match.", true);
+        return;
       }
 
-      hideStatus();
-      similarContext = { items: suggestions, selectedIds: new Set() };
-      document.getElementById("similarModalSubtitle").textContent =
-        `Top hits from ${sample.map(a => a.name).join(", ")} — tap songs you know:`;
-      document.getElementById("similarModalBackdrop").classList.remove("hidden");
-      renderSimilarPickerList();
+      let candidates = rankedArtists.filter(a => !searchedSimilarArtists.has(a.name));
+      if (candidates.length === 0) {
+        searchedSimilarArtists.clear();
+        candidates = rankedArtists;
+      }
+
+      const suggestions = [];
+      const collectFromArtists = async (artistList, perArtistLimit, offset = 0) => {
+        const BATCH_SIZE = 3;
+        for (let i = 0; i < artistList.length && suggestions.length < SIMILAR_BATCH_TARGET; i += BATCH_SIZE) {
+          const chunk = artistList.slice(i, i + BATCH_SIZE);
+          const results = await Promise.allSettled(chunk.map(async artist => {
+            searchedSimilarArtists.add(artist.name);
+            const q = encodeURIComponent(`artist:"${artist.name}"`);
+            // Spotify 2026 Search limit max is 10
+            const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${offset}`);
+            return { artist, items: data.tracks?.items || [] };
+          }));
+
+          for (const res of results) {
+            if (res.status !== "fulfilled") continue;
+            const { artist, items } = res.value;
+            const targetName = artist.name.toLowerCase();
+            let perArtistAdded = 0;
+
+            for (const t of items) {
+              if (!t?.id || seenIds.has(t.id)) continue;
+              const matchesArtist = (t.artists || []).some(a => a.name && a.name.toLowerCase() === targetName);
+              if (!matchesArtist) continue;
+
+              const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
+              if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
+              if (isNoisyTrackVariant(t.name)) continue;
+
+              const titleKey = normalizeTitleKey(t.name);
+              if (titleKey && existingTitleKeys.has(titleKey)) continue;
+
+              seenIds.add(t.id);
+              if (titleKey) existingTitleKeys.add(titleKey);
+              suggestions.push(t);
+              perArtistAdded += 1;
+              if (perArtistAdded >= perArtistLimit || suggestions.length >= SIMILAR_BATCH_TARGET) break;
+            }
+            if (suggestions.length >= SIMILAR_BATCH_TARGET) break;
+          }
+
+          showStatus(`Adding similar songs... (${suggestions.length}/${SIMILAR_BATCH_TARGET} found)`);
+        }
+      };
+
+      // Pass 1: up to 4 clean hits per artist across up to 18 unsearched heavy-rotation artists
+      await collectFromArtists(candidates.slice(0, 18), 4, 0);
+
+      // Pass 2: if under 50, pull from deeper offset / remaining ranked artists
+      if (suggestions.length < SIMILAR_BATCH_TARGET) {
+        const remaining = rankedArtists.slice(0, 24);
+        await collectFromArtists(remaining, 5, 10);
+      }
+
+      if (suggestions.length === 0) {
+        showStatus("No new clean similar songs found right now — try a broader source.", false);
+        return;
+      }
+
+      ingestTracksIntoPool(suggestions.slice(0, SIMILAR_BATCH_TARGET), true);
     } catch (err) {
       showStatus(`Could not load similar songs: ${err.message}`, true);
+    } finally {
+      if (btn) btn.disabled = false;
     }
-  }
-
-  function confirmAddSimilarSelected() {
-    const chosen = similarContext.items.filter(t => similarContext.selectedIds.has(t.id));
-    closeSimilarModal();
-    if (chosen.length === 0) return;
-    ingestTracksIntoPool(chosen, true);
   }
 
   // =========================================================
@@ -3902,30 +3889,12 @@
       if (e.target.id === "historyModalBackdrop") document.getElementById("historyModalBackdrop").classList.add("hidden");
     });
 
-    // Similar Songs Checklist Modal
-    document.getElementById("similarModalClose").addEventListener("click", closeSimilarModal);
-    document.getElementById("similarCancelBtn").addEventListener("click", closeSimilarModal);
-    document.getElementById("similarModalBackdrop").addEventListener("click", e => {
-      if (e.target.id === "similarModalBackdrop") closeSimilarModal();
-    });
-    document.getElementById("similarSelectAllBtn").addEventListener("click", () => {
-      similarContext.items.forEach(t => similarContext.selectedIds.add(t.id));
-      renderSimilarPickerList();
-    });
-    document.getElementById("similarClearBtn").addEventListener("click", () => {
-      similarContext.selectedIds.clear();
-      renderSimilarPickerList();
-    });
-    document.getElementById("similarRefreshBtn").addEventListener("click", addSimilarSongsToPool);
-    document.getElementById("similarAddSelectedBtn").addEventListener("click", confirmAddSimilarSelected);
-
     // Keyboard shortcuts on Battle tab
     window.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         closeConfirmModal();
         closeBlockSheet();
         closeShareModal();
-        closeSimilarModal();
         document.getElementById("historyModalBackdrop").classList.add("hidden");
         return;
       }
