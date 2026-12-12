@@ -2068,3 +2068,72 @@ button, .btn, .tab-btn, .subnav-btn, .seg-btn, .toggle-chip, select, input {
     margin-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* =========================================================
+   Share Rankings Image Modal & Export Button
+   ========================================================= */
+
+.ranking-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+@media (min-width: 769px) {
+  .ranking-title-row {
+    width: auto;
+    justify-content: flex-start;
+    gap: 14px;
+  }
+}
+
+.share-modal-card {
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.share-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.share-preview-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  max-height: 52vh;
+  overflow: hidden;
+}
+
+.share-preview-img {
+  max-width: 100%;
+  max-height: 48vh;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+  object-fit: contain;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-actions .btn {
+  flex: 1;
+  min-width: 120px;
+  min-height: 44px;
+}

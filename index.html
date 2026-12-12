@@ -411,6 +411,39 @@
     </div>
   </div>
 
+  <!-- Share Rankings Image Modal -->
+  <div id="shareModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="surface modal-card share-modal-card">
+      <div class="flex-between">
+        <h3 id="shareModalTitle">Share Rankings Image</h3>
+        <button id="shareModalClose" class="icon-btn" type="button" aria-label="Close share dialog">&times;</button>
+      </div>
+
+      <div class="share-controls">
+        <div class="view-segmented">
+          <button class="seg-btn active" type="button" data-share-layout="table">Leaderboard</button>
+          <button class="seg-btn" type="button" data-share-layout="tiers">Tier List</button>
+        </div>
+        <select id="shareLimitSelect" class="select-input select-sm" aria-label="Entries to include">
+          <option value="10" selected>Top 10</option>
+          <option value="15">Top 15</option>
+          <option value="25">Top 25</option>
+        </select>
+      </div>
+
+      <div class="share-preview-box">
+        <div id="shareGenerating" class="small muted hidden">Rendering PNG...</div>
+        <img id="sharePreviewImg" class="share-preview-img" alt="Rankings share card preview" />
+      </div>
+
+      <div class="share-actions">
+        <button id="shareNativeBtn" class="btn btn-primary hidden" type="button">Share...</button>
+        <button id="shareDownloadBtn" class="btn btn-primary" type="button">Download PNG</button>
+        <button id="shareCopyBtn" class="btn btn-secondary" type="button">Copy Image</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js" defer></script>
 </body>
 </html>

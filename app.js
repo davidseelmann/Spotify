@@ -1952,9 +1952,14 @@
     container.innerHTML = `
       <div class="surface panel-card">
         <div class="ranking-controls">
-          <div>
-            <h2>${esc(title)}</h2>
-            <p class="small muted">${list.length} ranked ${list.length === 1 ? "entry" : "entries"}${subtitleExtra}</p>
+          <div class="ranking-title-row">
+            <div>
+              <h2>${esc(title)}</h2>
+              <p class="small muted">${list.length} ranked ${list.length === 1 ? "entry" : "entries"}${subtitleExtra}</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" data-share-rankings ${list.length === 0 ? "disabled" : ""}>
+              Share Image
+            </button>
           </div>
           <div class="ranking-filters">
             <input class="text-input" style="width:190px;" type="search" placeholder="Search ${tabKey}..." value="${esc(ui.query)}" data-r-query="${tabKey}" />
@@ -1983,6 +1988,13 @@
         ${contentHtml}
       </div>
     `;
+
+    const shareBtn = container.querySelector("[data-share-rankings]");
+    if (shareBtn) {
+      shareBtn.addEventListener("click", () => {
+        openShareRankingsModal(list, { tabKey, title, type, defaultLayout: ui.view });
+      });
+    }
 
     container.querySelector("[data-r-query]").addEventListener("input", e => {
       ui.query = e.target.value;
@@ -2689,11 +2701,30 @@
       if (e.target.id === "blockModalBackdrop") closeBlockSheet();
     });
 
+    document.getElementById("shareModalClose").addEventListener("click", closeShareModal);
+    document.getElementById("shareModalBackdrop").addEventListener("click", e => {
+      if (e.target.id === "shareModalBackdrop") closeShareModal();
+    });
+    document.querySelectorAll("[data-share-layout]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        shareContext.layout = btn.dataset.shareLayout;
+        refreshSharePreview();
+      });
+    });
+    document.getElementById("shareLimitSelect").addEventListener("change", e => {
+      shareContext.limit = parseInt(e.target.value, 10) || 10;
+      refreshSharePreview();
+    });
+    document.getElementById("shareDownloadBtn").addEventListener("click", downloadShareImage);
+    document.getElementById("shareNativeBtn").addEventListener("click", shareNativeImage);
+    document.getElementById("shareCopyBtn").addEventListener("click", copyShareImage);
+
     // Keyboard shortcuts on Battle tab
     window.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         closeConfirmModal();
         closeBlockSheet();
+        closeShareModal();
         return;
       }
       const tag = document.activeElement?.tagName;
@@ -2725,6 +2756,432 @@
       } catch (err) {
         showStatus(err.message, true);
       }
+    }
+  }
+
+  // =========================================================
+  // RANKINGS PNG SHARE CARD GENERATOR
+  // =========================================================
+  let shareContext = {
+    list: [],
+    tabKey: "songs",
+    title: "Song Rankings",
+    type: "song",
+    layout: "table",
+    limit: 10,
+    blob: null,
+    url: null
+  };
+
+  function roundedRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function clipCanvasText(ctx, text, maxW) {
+    const str = String(text ?? "");
+    if (ctx.measureText(str).width <= maxW) return str;
+    let out = str;
+    while (out.length > 1 && ctx.measureText(out + "…").width > maxW) {
+      out = out.slice(0, -1);
+    }
+    return out + "…";
+  }
+
+  function loadImageForCanvas(url) {
+    if (!url) return Promise.resolve(null);
+    return new Promise(resolve => {
+      const img = new Image();
+      let done = false;
+      const timer = setTimeout(() => {
+        if (!done) { done = true; resolve(null); }
+      }, 1500);
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (!done) { done = true; clearTimeout(timer); resolve(img); }
+      };
+      img.onerror = () => {
+        if (!done) { done = true; clearTimeout(timer); resolve(null); }
+      };
+      img.src = url;
+    });
+  }
+
+  function drawCanvasThumb(ctx, entity, img, x, y, size, radius) {
+    ctx.save();
+    roundedRectPath(ctx, x, y, size, size, radius);
+    ctx.clip();
+    if (img) {
+      ctx.drawImage(img, x, y, size, size);
+    } else {
+      const grad = ctx.createLinearGradient(x, y, x + size, y + size);
+      grad.addColorStop(0, entity.color || "#263245");
+      grad.addColorStop(1, "#141a23");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, size, size);
+
+      const initials = (entity.name || "?").split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.font = `700 ${Math.round(size * 0.36)}px "Space Grotesk", Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(initials, x + size / 2, y + size / 2 + 1);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.1)";
+    ctx.lineWidth = 1;
+    roundedRectPath(ctx, x, y, size, size, radius);
+    ctx.stroke();
+  }
+
+  function tierColors(tier) {
+    if (tier === "S") return { bg: "rgba(232,179,57,0.22)", fg: "#e8b339" };
+    if (tier === "A") return { bg: "rgba(29,185,84,0.22)", fg: "#1db954" };
+    if (tier === "B") return { bg: "rgba(92,164,242,0.20)", fg: "#7cc0ff" };
+    if (tier === "C") return { bg: "rgba(154,167,184,0.18)", fg: "#c5cedb" };
+    return { bg: "rgba(229,83,75,0.20)", fg: "#f08a84" };
+  }
+
+  async function renderRankingsCanvasBlob(ctxData) {
+    const { list, title, type, layout, limit } = ctxData;
+    const W = 1080;
+    const pad = 56;
+    const innerW = W - pad * 2;
+    const headerH = 186;
+    const footerH = 74;
+
+    const itemsToDraw = layout === "tiers" ? list.slice(0, 45) : list.slice(0, limit);
+    const loadedImgs = await Promise.all(itemsToDraw.map(x => loadImageForCanvas(x.image)));
+    const imgMap = new Map(itemsToDraw.map((x, idx) => [x.id, loadedImgs[idx]]));
+
+    // Precompute tier layout geometry if needed
+    let tierRows = [];
+    let bodyH = 0;
+    const rowH = 88;
+    const rowGap = 10;
+
+    if (layout === "tiers") {
+      const tiersDef = [
+        { key: "S", range: "1320+" },
+        { key: "A", range: "1250–1319" },
+        { key: "B", range: "1180–1249" },
+        { key: "C", range: "1110–1179" },
+        { key: "D", range: "< 1110" }
+      ];
+      const byTier = Object.fromEntries(tiersDef.map(t => [t.key, []]));
+      itemsToDraw.forEach(item => byTier[getTier(item.elo)].push(item));
+
+      const cols = 3;
+      const tileH = 66;
+      const tileGap = 10;
+      const innerPad = 14;
+      tierRows = tiersDef.map(t => {
+        const items = byTier[t.key];
+        const lines = Math.max(1, Math.ceil(items.length / cols));
+        const h = Math.max(94, innerPad * 2 + lines * tileH + Math.max(0, lines - 1) * tileGap);
+        return { ...t, items, h, tileH, tileGap, innerPad, cols };
+      });
+      bodyH = tierRows.reduce((s, r) => s + r.h, 0) + (tierRows.length - 1) * 12;
+    } else {
+      bodyH = itemsToDraw.length * rowH + Math.max(0, itemsToDraw.length - 1) * rowGap;
+    }
+
+    const H = headerH + bodyH + footerH;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    // Background + top emerald glow
+    ctx.fillStyle = "#0a0d12";
+    ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W / 2, -60, 40, W / 2, -60, 620);
+    glow.addColorStop(0, "rgba(29, 185, 84, 0.20)");
+    glow.addColorStop(1, "rgba(29, 185, 84, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, 480);
+
+    // Header badge & title
+    roundedRectPath(ctx, pad, 52, 46, 46, 13);
+    ctx.fillStyle = "rgba(29, 185, 84, 0.16)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(29, 185, 84, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Spotify wave arcs inside mark
+    ctx.strokeStyle = "#1db954";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    [[pad + 12, 68, pad + 34, 70], [pad + 14, 76, pad + 32, 78], [pad + 16, 84, pad + 30, 85]].forEach(([x1, y1, x2, y2]) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo((x1 + x2) / 2, y1 - 3, x2, y2);
+      ctx.stroke();
+    });
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#f2f5f9";
+    ctx.font = `700 40px "Space Grotesk", Inter, sans-serif`;
+    const heading = layout === "tiers" ? `${title} — Tier List` : `Top ${itemsToDraw.length} ${title.replace(" Rankings", "s")}`;
+    ctx.fillText(clipCanvasText(ctx, heading, innerW - 64), pad + 62, 86);
+
+    const userTag = !isDemoMode && currentUser?.display_name ? `${currentUser.display_name} · ` : (isDemoMode ? "Demo · " : "");
+    const modelLabel = state.settings.ratingMode === "mle" ? "Global Min-Surprise Elo" : "Sequential Elo";
+    const dateStr = new Date().toISOString().slice(0, 10);
+    ctx.fillStyle = "#8a97a8";
+    ctx.font = `500 22px Inter, sans-serif`;
+    ctx.fillText(`${userTag}${modelLabel} · ${state.totalBattles} battles · ${dateStr}`, pad, 136);
+
+    // Subtle divider
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, 160);
+    ctx.lineTo(W - pad, 160);
+    ctx.stroke();
+
+    // Body rendering
+    let cursorY = headerH;
+    if (layout === "tiers") {
+      const labelColW = 104;
+      const itemsAreaW = innerW - labelColW;
+
+      for (const r of tierRows) {
+        roundedRectPath(ctx, pad, cursorY, innerW, r.h, 16);
+        ctx.fillStyle = "#111720";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.09)";
+        ctx.stroke();
+
+        // Colored left tier block
+        const tc = tierColors(r.key);
+        ctx.save();
+        roundedRectPath(ctx, pad, cursorY, innerW, r.h, 16);
+        ctx.clip();
+        ctx.fillStyle = tc.bg;
+        ctx.fillRect(pad, cursorY, labelColW, r.h);
+        ctx.restore();
+
+        ctx.fillStyle = tc.fg;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = `700 32px "Space Grotesk", Inter, sans-serif`;
+        ctx.fillText(r.key, pad + labelColW / 2, cursorY + r.h / 2 - 10);
+        ctx.font = `500 14px "JetBrains Mono", monospace`;
+        ctx.fillText(r.range, pad + labelColW / 2, cursorY + r.h / 2 + 16);
+
+        if (r.items.length === 0) {
+          ctx.fillStyle = "#697586";
+          ctx.textAlign = "left";
+          ctx.font = `500 18px Inter, sans-serif`;
+          ctx.fillText(`No entries in ${r.key} tier`, pad + labelColW + 20, cursorY + r.h / 2);
+        } else {
+          const tileW = (itemsAreaW - r.innerPad * 2 - (r.cols - 1) * r.tileGap) / r.cols;
+          r.items.forEach((item, idx) => {
+            const col = idx % r.cols;
+            const row = Math.floor(idx / r.cols);
+            const tx = pad + labelColW + r.innerPad + col * (tileW + r.tileGap);
+            const ty = cursorY + r.innerPad + row * (r.tileH + r.tileGap);
+
+            roundedRectPath(ctx, tx, ty, tileW, r.tileH, 10);
+            ctx.fillStyle = "#171f2b";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,0.07)";
+            ctx.stroke();
+
+            drawCanvasThumb(ctx, item, imgMap.get(item.id), tx + 8, ty + 8, 50, 7);
+
+            ctx.textAlign = "left";
+            ctx.textBaseline = "alphabetic";
+            ctx.fillStyle = "#f2f5f9";
+            ctx.font = `600 17px Inter, sans-serif`;
+            ctx.fillText(clipCanvasText(ctx, item.name, tileW - 76), tx + 66, ty + 29);
+
+            ctx.fillStyle = "#1db954";
+            ctx.font = `700 15px "JetBrains Mono", monospace`;
+            ctx.fillText(`${item.elo} · ${item.wins}W-${item.losses}L`, tx + 66, ty + 51);
+          });
+        }
+        cursorY += r.h + 12;
+      }
+    } else {
+      itemsToDraw.forEach((item, i) => {
+        const y = cursorY + i * (rowH + rowGap);
+        roundedRectPath(ctx, pad, y, innerW, rowH, 14);
+        ctx.fillStyle = i === 0 ? "#18222e" : "#131922";
+        ctx.fill();
+        ctx.strokeStyle = i === 0 ? "rgba(29, 185, 84, 0.35)" : "rgba(255,255,255,0.08)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Rank number
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = i === 0 ? "#e8b339" : i === 1 ? "#b6c5d8" : i === 2 ? "#cd8854" : "#8a97a8";
+        ctx.font = `700 24px "JetBrains Mono", monospace`;
+        ctx.fillText(`${i + 1}`, pad + 34, y + rowH / 2);
+
+        // Tier pill
+        const tier = getTier(item.elo);
+        const tc = tierColors(tier);
+        roundedRectPath(ctx, pad + 64, y + rowH / 2 - 16, 32, 32, 8);
+        ctx.fillStyle = tc.bg;
+        ctx.fill();
+        ctx.fillStyle = tc.fg;
+        ctx.font = `700 18px "Space Grotesk", Inter, sans-serif`;
+        ctx.fillText(tier, pad + 80, y + rowH / 2 + 1);
+
+        // Cover art
+        drawCanvasThumb(ctx, item, imgMap.get(item.id), pad + 112, y + 16, 56, 9);
+
+        // Title & subtitle
+        const textX = pad + 184;
+        const maxTextW = innerW - 350;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "#f2f5f9";
+        ctx.font = `700 23px Inter, sans-serif`;
+        ctx.fillText(clipCanvasText(ctx, item.name, maxTextW), textX, y + 39);
+
+        const sub = type === "song"
+          ? `${item.artistNames || ""} · ${item.albumName || ""}`
+          : type === "artist"
+            ? `${item.ratedSongsCount} rated songs (top ${item.topSongsCount} avg)`
+            : `${item.artistName || ""} · ${item.ratedSongsCount} rated songs`;
+        ctx.fillStyle = "#8a97a8";
+        ctx.font = `500 17px Inter, sans-serif`;
+        ctx.fillText(clipCanvasText(ctx, sub, maxTextW), textX, y + 66);
+
+        // Right-aligned Elo + record
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#1db954";
+        ctx.font = `700 27px "JetBrains Mono", monospace`;
+        ctx.fillText(`${item.elo}`, W - pad - 20, y + 41);
+
+        ctx.fillStyle = "#8a97a8";
+        ctx.font = `500 16px "JetBrains Mono", monospace`;
+        ctx.fillText(`${item.wins}W-${item.losses}L${item.ties ? `-${item.ties}T` : ""}`, W - pad - 20, y + 66);
+      });
+    }
+
+    // Footer watermark
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#6e7b8c";
+    ctx.font = `600 18px Inter, sans-serif`;
+    ctx.fillText("Spotify Elo Arena", pad, H - footerH / 2);
+    ctx.textAlign = "right";
+    ctx.font = `500 17px "JetBrains Mono", monospace`;
+    ctx.fillText("davidseelmann.github.io/Spotify", W - pad, H - footerH / 2);
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error("Could not encode PNG image."));
+      }, "image/png");
+    });
+  }
+
+  async function refreshSharePreview() {
+    const imgEl = document.getElementById("sharePreviewImg");
+    const genEl = document.getElementById("shareGenerating");
+    const limitSel = document.getElementById("shareLimitSelect");
+    const nativeBtn = document.getElementById("shareNativeBtn");
+
+    document.querySelectorAll("[data-share-layout]").forEach(b => {
+      b.classList.toggle("active", b.dataset.shareLayout === shareContext.layout);
+    });
+    limitSel.classList.toggle("hidden", shareContext.layout === "tiers");
+
+    genEl.classList.remove("hidden");
+    imgEl.classList.add("hidden");
+
+    try {
+      const blob = await renderRankingsCanvasBlob(shareContext);
+      if (shareContext.url) URL.revokeObjectURL(shareContext.url);
+      shareContext.blob = blob;
+      shareContext.url = URL.createObjectURL(blob);
+      imgEl.src = shareContext.url;
+      imgEl.classList.remove("hidden");
+
+      const file = new File([blob], `spotify-elo-${shareContext.tabKey}.png`, { type: "image/png" });
+      const canNative = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
+      nativeBtn.classList.toggle("hidden", !canNative);
+    } catch (err) {
+      showStatus(`Image export failed: ${err.message}`, true);
+    } finally {
+      genEl.classList.add("hidden");
+    }
+  }
+
+  function openShareRankingsModal(list, { tabKey, title, type, defaultLayout }) {
+    if (!list || list.length === 0) return;
+    shareContext = {
+      ...shareContext,
+      list,
+      tabKey,
+      title,
+      type,
+      layout: defaultLayout === "tiers" ? "tiers" : "table",
+      limit: parseInt(document.getElementById("shareLimitSelect").value, 10) || 10
+    };
+    document.getElementById("shareModalBackdrop").classList.remove("hidden");
+    refreshSharePreview();
+  }
+
+  function closeShareModal() {
+    document.getElementById("shareModalBackdrop").classList.add("hidden");
+  }
+
+  function downloadShareImage() {
+    if (!shareContext.blob) return;
+    const filename = `spotify-elo-${shareContext.tabKey}-${new Date().toISOString().slice(0, 10)}.png`;
+    const url = shareContext.url || URL.createObjectURL(shareContext.blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showStatus(`Downloaded ${filename}.`, false, true);
+  }
+
+  async function shareNativeImage() {
+    if (!shareContext.blob || !navigator.share) return;
+    const filename = `spotify-elo-${shareContext.tabKey}.png`;
+    const file = new File([shareContext.blob], filename, { type: "image/png" });
+    try {
+      await navigator.share({
+        title: `${shareContext.title} — Spotify Elo Arena`,
+        files: [file]
+      });
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        downloadShareImage();
+      }
+    }
+  }
+
+  async function copyShareImage() {
+    if (!shareContext.blob) return;
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+      showStatus("Clipboard image copy isn't supported in this browser — use Download PNG.", true);
+      return;
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": shareContext.blob })]);
+      showStatus("Rankings image copied to clipboard!", false, true);
+    } catch {
+      showStatus("Could not copy image to clipboard — use Download PNG.", true);
     }
   }
 
