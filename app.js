@@ -166,6 +166,10 @@
       songs: {},
       artists: {},
       albums: {},
+      blocked: {
+        songs: {},   // id -> { id, name, artistNames, ts }
+        artists: {}  // id -> { id, name, ts }
+      },
       history: [],
       totalBattles: 0,
       biggestUpset: null, // { ts, winnerId, loserId, eloGap, expectedProb }
@@ -189,6 +193,10 @@
       return {
         ...defaultState(),
         ...parsed,
+        blocked: {
+          songs: parsed.blocked?.songs || {},
+          artists: parsed.blocked?.artists || {}
+        },
         settings: { ...defaultState().settings, ...(parsed.settings || {}) }
       };
     } catch {
@@ -472,6 +480,127 @@
   }
 
   // =========================================================
+  // PERMANENT BLOCKLIST (SONGS & ARTISTS)
+  // =========================================================
+  function ensureBlockedShape() {
+    if (!state.blocked) state.blocked = { songs: {}, artists: {} };
+    if (!state.blocked.songs) state.blocked.songs = {};
+    if (!state.blocked.artists) state.blocked.artists = {};
+  }
+
+  function isArtistBlocked(artistId) {
+    return Boolean(artistId && state.blocked?.artists?.[artistId]);
+  }
+
+  function isSongBlocked(song) {
+    if (!song) return false;
+    if (state.blocked?.songs?.[song.id]) return true;
+    const ids = song.artistIds?.length ? song.artistIds : (song.primaryArtistId ? [song.primaryArtistId] : []);
+    return ids.some(id => isArtistBlocked(id));
+  }
+
+  function blockSong(songId) {
+    const song = state.songs[songId];
+    if (!song) return;
+    ensureBlockedShape();
+    state.blocked.songs[songId] = {
+      id: songId,
+      name: song.name,
+      artistNames: song.artistNames || "",
+      ts: Date.now()
+    };
+    activePool = activePool.filter(id => id !== songId);
+    saveState();
+    if (navigator.vibrate) navigator.vibrate(14);
+    updatePoolMeta();
+    showStatus(`Blocked "${song.name}" forever.`, false, true);
+    if (currentPair && currentPair.includes(songId)) nextMatch();
+  }
+
+  function blockArtist(artistId, artistName) {
+    if (!artistId) return;
+    ensureBlockedShape();
+    const label = artistName || state.artists[artistId]?.name || "Artist";
+    state.blocked.artists[artistId] = {
+      id: artistId,
+      name: label,
+      ts: Date.now()
+    };
+    const before = activePool.length;
+    activePool = activePool.filter(id => !isSongBlocked(state.songs[id]));
+    const removed = before - activePool.length;
+    saveState();
+    if (navigator.vibrate) navigator.vibrate(16);
+    updatePoolMeta();
+    showStatus(`Blocked artist "${label}" forever (${removed} removed from pool).`, false, true);
+    if (currentPair && currentPair.some(id => isSongBlocked(state.songs[id]))) nextMatch();
+  }
+
+  function unblockSong(songId) {
+    if (!state.blocked?.songs?.[songId]) return;
+    const name = state.blocked.songs[songId].name;
+    delete state.blocked.songs[songId];
+    saveState();
+    renderDataTab();
+    showStatus(`Unblocked "${name}". Reload a pool to include it again.`, false, true);
+  }
+
+  function unblockArtist(artistId) {
+    if (!state.blocked?.artists?.[artistId]) return;
+    const name = state.blocked.artists[artistId].name;
+    delete state.blocked.artists[artistId];
+    saveState();
+    renderDataTab();
+    showStatus(`Unblocked artist "${name}". Reload a pool to include their songs again.`, false, true);
+  }
+
+  function openBlockSheet(songId) {
+    const song = state.songs[songId];
+    if (!song) return;
+    document.getElementById("blockModalTitle").textContent = "Block Forever?";
+    document.getElementById("blockModalSubtitle").textContent =
+      `"${song.name}" won't appear in battles, rankings, or exports. You can undo this anytime in Data.`;
+
+    const actionsEl = document.getElementById("blockModalActions");
+    const artistIds = song.artistIds?.length
+      ? [...new Set(song.artistIds)]
+      : (song.primaryArtistId ? [song.primaryArtistId] : []);
+
+    const artistButtons = artistIds.map(aid => {
+      const aName = state.artists[aid]?.name || song.artistNames || "Artist";
+      return `
+        <button class="btn btn-danger" type="button" data-block-artist="${esc(aid)}" data-block-artist-name="${esc(aName)}">
+          Block artist &ldquo;${esc(aName)}&rdquo; (all songs)
+        </button>
+      `;
+    }).join("");
+
+    actionsEl.innerHTML = `
+      <button class="btn btn-secondary" type="button" data-block-song="${esc(song.id)}">
+        Block song &ldquo;${esc(song.name)}&rdquo;
+      </button>
+      ${artistButtons}
+    `;
+
+    actionsEl.querySelector("[data-block-song]").addEventListener("click", () => {
+      closeBlockSheet();
+      blockSong(song.id);
+    });
+    actionsEl.querySelectorAll("[data-block-artist]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        closeBlockSheet();
+        blockArtist(btn.dataset.blockArtist, btn.dataset.blockArtistName);
+      });
+    });
+
+    document.getElementById("blockModalBackdrop").classList.remove("hidden");
+  }
+
+  function closeBlockSheet() {
+    document.getElementById("blockModalBackdrop").classList.add("hidden");
+  }
+
+  // =========================================================
   // SMART MATCHMAKING WITH COOLDOWN
   // =========================================================
   function pairKey(a, b) {
@@ -486,7 +615,7 @@
   }
 
   function pickPair(forcedFirstId = null) {
-    const uniqueIds = [...new Set(activePool)].filter(id => state.songs[id]);
+    const uniqueIds = [...new Set(activePool)].filter(id => state.songs[id] && !isSongBlocked(state.songs[id]));
     if (uniqueIds.length < 2) return null;
 
     const mode = document.getElementById("matchModeSelect").value;
@@ -831,9 +960,15 @@
 
   function ingestTracksIntoPool(tracks, append) {
     const incoming = [];
+    let skippedBlocked = 0;
     for (const t of tracks) {
       const id = ensureTrackInState(t);
-      if (id) incoming.push(id);
+      if (!id) continue;
+      if (isSongBlocked(state.songs[id])) {
+        skippedBlocked++;
+        continue;
+      }
+      incoming.push(id);
     }
 
     if (append && activePool.length > 0) {
@@ -952,13 +1087,13 @@
       const before = activePool.length;
       bonus.forEach(t => {
         const id = ensureTrackInState(t);
-        if (id && !activePool.includes(id)) activePool.push(id);
+        if (id && !isSongBlocked(state.songs[id]) && !activePool.includes(id)) activePool.push(id);
       });
       saveState();
       updatePoolMeta();
       const added = activePool.length - before;
       showStatus(
-        added > 0 ? `Added ${added} related demo tracks to your battle pool.` : "All bonus demo tracks are already in your pool.",
+        added > 0 ? `Added ${added} related demo tracks to your battle pool.` : "All unblocked bonus demo tracks are already in your pool.",
         false,
         added > 0
       );
@@ -990,7 +1125,7 @@
         const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10`);
         for (const t of data.tracks?.items || []) {
           const id = ensureTrackInState(t);
-          if (id && !activePool.includes(id)) {
+          if (id && !isSongBlocked(state.songs[id]) && !activePool.includes(id)) {
             activePool.push(id);
             added++;
           }
@@ -1053,7 +1188,7 @@
     const poolSet = new Set(activePool);
 
     const ranked = Object.values(state.songs)
-      .filter(s => !s.isDemo && s.matches > 0 && (scope === "all" || poolSet.has(s.id)))
+      .filter(s => !s.isDemo && !isSongBlocked(s) && s.matches > 0 && (scope === "all" || poolSet.has(s.id)))
       .sort((a, b) => b.elo - a.elo || b.wins - a.wins)
       .slice(0, count);
 
@@ -1225,6 +1360,12 @@
           <div class="track-artist" title="${esc(song.artistNames)}">${esc(song.artistNames)}</div>
           <div class="track-album" title="${esc(song.albumName)}">${esc(song.albumName)}</div>
         </div>
+        <button class="block-trigger-btn" type="button" data-block-open="${esc(song.id)}" title="Block song or artist forever" aria-label="Block ${esc(song.name)} or artist forever">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <line x1="5.7" y1="5.7" x2="18.3" y2="18.3"/>
+          </svg>
+        </button>
       </div>
       <div class="elo-row">${eloRowHtml}</div>
       ${playerHtml}
@@ -1237,6 +1378,11 @@
     el.querySelector(".pick-btn").addEventListener("click", () => {
       el.classList.add("winner-flash");
       recordBattle(side === "A" ? 1 : 0);
+    });
+
+    el.querySelector("[data-block-open]").addEventListener("click", e => {
+      e.stopPropagation();
+      openBlockSheet(song.id);
     });
 
     const playBtn = el.querySelector("[data-demo-play]");
@@ -1292,7 +1438,12 @@
     const ui = rankingUI[tabKey];
     const poolSet = new Set(activePool);
 
-    let list = Object.values(itemsMap).filter(x => (x.matches || 0) >= ui.minMatches);
+    let list = Object.values(itemsMap).filter(x => {
+      if ((x.matches || 0) < ui.minMatches) return false;
+      if (type === "song" && isSongBlocked(x)) return false;
+      if (type === "artist" && isArtistBlocked(x.id)) return false;
+      return true;
+    });
 
     if (ui.scope === "pool" && activePool.length > 0) {
       if (type === "song") {
@@ -1622,6 +1773,53 @@
     `;
   }
 
+  function renderBlockedList() {
+    ensureBlockedShape();
+    const songs = Object.values(state.blocked.songs).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const artists = Object.values(state.blocked.artists).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const total = songs.length + artists.length;
+
+    const badge = document.getElementById("blockedCountBadge");
+    if (badge) badge.textContent = `${total} blocked`;
+
+    const listEl = document.getElementById("blockedList");
+    if (!listEl) return;
+
+    if (total === 0) {
+      listEl.innerHTML = `<p class="small muted">Nothing blocked yet. Tap the block icon on any battle card to hide a song or artist forever.</p>`;
+      return;
+    }
+
+    const artistRows = artists.map(a => `
+      <div class="blocked-row">
+        <div class="blocked-info">
+          <div class="blocked-title">${esc(a.name)}</div>
+          <div class="blocked-kind">Artist &middot; all songs hidden</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" type="button" data-unblock-artist="${esc(a.id)}">Unblock</button>
+      </div>
+    `).join("");
+
+    const songRows = songs.map(s => `
+      <div class="blocked-row">
+        <div class="blocked-info">
+          <div class="blocked-title">${esc(s.name)}</div>
+          <div class="blocked-kind">Song${s.artistNames ? ` &middot; ${esc(s.artistNames)}` : ""}</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" type="button" data-unblock-song="${esc(s.id)}">Unblock</button>
+      </div>
+    `).join("");
+
+    listEl.innerHTML = artistRows + songRows;
+
+    listEl.querySelectorAll("[data-unblock-artist]").forEach(btn => {
+      btn.addEventListener("click", () => unblockArtist(btn.dataset.unblockArtist));
+    });
+    listEl.querySelectorAll("[data-unblock-song]").forEach(btn => {
+      btn.addEventListener("click", () => unblockSong(btn.dataset.unblockSong));
+    });
+  }
+
   function renderDataTab() {
     document.getElementById("dynamicKToggle").checked = Boolean(state.settings.dynamicK);
     document.getElementById("multiArtistToggle").checked = Boolean(state.settings.multiArtist);
@@ -1633,6 +1831,7 @@
       <span class="stat-chip">Albums <strong>${Object.keys(state.albums).length}</strong></span>
       <span class="stat-chip">Battles <strong>${state.totalBattles}</strong></span>
     `;
+    renderBlockedList();
   }
 
   // =========================================================
@@ -1705,6 +1904,10 @@
       songs: mergeMap(base.songs, incoming.songs),
       artists: mergeMap(base.artists, incoming.artists),
       albums: mergeMap(base.albums, incoming.albums),
+      blocked: {
+        songs: { ...(incoming.blocked?.songs || {}), ...(base.blocked?.songs || {}) },
+        artists: { ...(incoming.blocked?.artists || {}), ...(base.blocked?.artists || {}) }
+      },
       history: mergedHistory,
       totalBattles: Math.max(base.totalBattles || 0, incoming.totalBattles || 0, mergedHistory.length)
     };
@@ -1961,10 +2164,16 @@
       if (fn) fn();
     });
 
+    document.getElementById("blockModalCancel").addEventListener("click", closeBlockSheet);
+    document.getElementById("blockModalBackdrop").addEventListener("click", e => {
+      if (e.target.id === "blockModalBackdrop") closeBlockSheet();
+    });
+
     // Keyboard shortcuts on Battle tab
     window.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         closeConfirmModal();
+        closeBlockSheet();
         return;
       }
       const tag = document.activeElement?.tagName;

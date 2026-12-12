@@ -343,6 +343,19 @@
           <section class="surface data-card data-card-wide">
             <div class="flex-between">
               <div>
+                <h3>Blocked Songs &amp; Artists</h3>
+                <p class="muted small">Permanently excluded from battles, rankings, and exports.</p>
+              </div>
+              <span id="blockedCountBadge" class="stat-chip">0 blocked</span>
+            </div>
+            <div id="blockedList" class="blocked-list">
+              <p class="small muted">Nothing blocked yet. Tap the block icon on any battle card to hide a song or artist forever.</p>
+            </div>
+          </section>
+
+          <section class="surface data-card data-card-wide">
+            <div class="flex-between">
+              <div>
                 <h3>Local Backup</h3>
                 <p class="muted small">Saved automatically in this browser.</p>
               </div>
@@ -372,6 +385,16 @@
         <button id="modalCancel" class="btn btn-ghost" type="button">Cancel</button>
         <button id="modalConfirm" class="btn btn-danger" type="button">Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Block Song / Artist Action Sheet Modal -->
+  <div id="blockModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="blockModalTitle">
+    <div class="surface modal-card block-modal-card">
+      <h3 id="blockModalTitle">Block Forever?</h3>
+      <p id="blockModalSubtitle" class="muted small">Blocked items won't appear in battles, rankings, or playlist exports. You can undo this later in Data.</p>
+      <div id="blockModalActions" class="block-modal-actions"></div>
+      <button id="blockModalCancel" class="btn btn-ghost btn-lg" type="button">Cancel</button>
     </div>
   </div>
 
