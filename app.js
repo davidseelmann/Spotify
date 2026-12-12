@@ -1,0 +1,1968 @@
+/* =========================================================
+   Spotify Elo Arena — Core Application Logic
+   Zero-backend static app for GitHub Pages (2025–2026 API)
+   ========================================================= */
+
+(() => {
+  "use strict";
+
+  // =========================================================
+  // CONFIGURATION & CONSTANTS
+  // =========================================================
+  // Optional: hardcode your Spotify App Client ID here to skip pasting it.
+  const DEFAULT_CLIENT_ID = "";
+  const REDIRECT_URI = window.location.origin + window.location.pathname;
+  const BASE_SCOPES = [
+    "playlist-read-private",
+    "playlist-read-collaborative",
+    "user-library-read",
+    "user-top-read"
+  ];
+  const WRITE_SCOPE = "playlist-modify-private";
+
+  const LS_STATE_REAL = "spotify_elo_arena_state_v1";
+  const LS_STATE_DEMO = "spotify_elo_arena_demo_v1";
+  const LS_AUTH = "spotify_elo_arena_auth_v1";
+
+  const INITIAL_ELO = 1200;
+  const MAX_HISTORY = 500;
+  const MAX_UNDO = 30;
+  const MAX_TRACKS_PER_LOAD = 500;
+
+  // =========================================================
+  // DEMO LIBRARY & WEB AUDIO PREVIEW SYNTH
+  // =========================================================
+  const DEMO_POOLS = {
+    __demo_all__: "All Demo Classics (20 tracks)",
+    __demo_electronic__: "Electronic & Synthwave (8 tracks)",
+    __demo_indie__: "Indie, Rock & Soul (12 tracks)"
+  };
+
+  const DEMO_TRACKS = [
+    { id: "demo_01", name: "Midnight City", artists: [{ id: "da_m83", name: "M83" }], album: { id: "dal_hurry", name: "Hurry Up, We're Dreaming" }, pool: "electronic", color: "#2d5a7b", vibe: "Synth-pop · 105 BPM", notes: [261.6, 329.6, 392.0, 493.9] },
+    { id: "demo_02", name: "Instant Crush", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_jc", name: "Julian Casablancas" }], album: { id: "dal_ram", name: "Random Access Memories" }, pool: "electronic", color: "#8c6d3f", vibe: "Electro-rock · 110 BPM", notes: [293.7, 349.2, 440.0, 523.3] },
+    { id: "demo_03", name: "Get Lucky", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_pw", name: "Pharrell Williams" }], album: { id: "dal_ram", name: "Random Access Memories" }, pool: "electronic", color: "#8c6d3f", vibe: "Disco funk · 116 BPM", notes: [246.9, 293.7, 370.0, 493.9] },
+    { id: "demo_04", name: "Digital Love", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, pool: "electronic", color: "#3d6b5e", vibe: "French house · 125 BPM", notes: [220.0, 277.2, 329.6, 440.0] },
+    { id: "demo_05", name: "Nightcall", artists: [{ id: "da_kav", name: "Kavinsky" }], album: { id: "dal_outrun", name: "OutRun" }, pool: "electronic", color: "#7a2e3a", vibe: "Outrun synth · 91 BPM", notes: [220.0, 261.6, 329.6, 392.0] },
+    { id: "demo_06", name: "Shelter", artists: [{ id: "da_pr", name: "Porter Robinson" }, { id: "da_mad", name: "Madeon" }], album: { id: "dal_shelter", name: "Shelter (Single)" }, pool: "electronic", color: "#3b6e8c", vibe: "Future synth · 100 BPM", notes: [261.6, 293.7, 392.0, 523.3] },
+    { id: "demo_07", name: "Resonance", artists: [{ id: "da_home", name: "HOME" }], album: { id: "dal_odyssey", name: "Odyssey" }, pool: "electronic", color: "#9c5c3e", vibe: "Chillwave · 100 BPM", notes: [233.1, 293.7, 349.2, 466.2] },
+    { id: "demo_08", name: "Breathe Deeper", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, pool: "electronic", color: "#8a4236", vibe: "Psychedelic disco · 124 BPM", notes: [261.6, 311.1, 392.0, 466.2] },
+    { id: "demo_09", name: "The Less I Know The Better", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, pool: "indie", color: "#6e4b5f", vibe: "Psych-pop · 117 BPM", notes: [277.2, 329.6, 415.3, 493.9] },
+    { id: "demo_10", name: "Let It Happen", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, pool: "indie", color: "#6e4b5f", vibe: "Neo-psychedelia · 125 BPM", notes: [246.9, 311.1, 370.0, 493.9] },
+    { id: "demo_11", name: "Weird Fishes / Arpeggi", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, pool: "indie", color: "#965432", vibe: "Art rock · 153 BPM", notes: [246.9, 293.7, 370.0, 440.0] },
+    { id: "demo_12", name: "Reckoner", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, pool: "indie", color: "#965432", vibe: "Art rock · 104 BPM", notes: [246.9, 329.6, 392.0, 493.9] },
+    { id: "demo_13", name: "Dreams", artists: [{ id: "da_fm", name: "Fleetwood Mac" }], album: { id: "dal_rum", name: "Rumours" }, pool: "indie", color: "#6e6552", vibe: "Soft rock · 120 BPM", notes: [261.6, 329.6, 392.0, 440.0] },
+    { id: "demo_14", name: "The Chain", artists: [{ id: "da_fm", name: "Fleetwood Mac" }], album: { id: "dal_rum", name: "Rumours" }, pool: "indie", color: "#6e6552", vibe: "Classic rock · 151 BPM", notes: [246.9, 293.7, 329.6, 440.0] },
+    { id: "demo_15", name: "Redbone", artists: [{ id: "da_cg", name: "Childish Gambino" }], album: { id: "dal_aml", name: "Awaken, My Love!" }, pool: "indie", color: "#34636e", vibe: "Psychedelic soul · 80 BPM", notes: [207.7, 261.6, 311.1, 392.0] },
+    { id: "demo_16", name: "Nights", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, pool: "indie", color: "#3b6e52", vibe: "Alt R&B · 90 BPM", notes: [261.6, 311.1, 392.0, 523.3] },
+    { id: "demo_17", name: "Pink + White", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, pool: "indie", color: "#3b6e52", vibe: "Neo-soul · 80 BPM", notes: [220.0, 277.2, 329.6, 415.3] },
+    { id: "demo_18", name: "Do I Wanna Know?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, pool: "indie", color: "#3c4654", vibe: "Indie rock · 85 BPM", notes: [196.0, 233.1, 293.7, 392.0] },
+    { id: "demo_19", name: "Electric Feel", artists: [{ id: "da_mgmt", name: "MGMT" }], album: { id: "dal_orac", name: "Oracular Spectacular" }, pool: "indie", color: "#3d7a64", vibe: "Indie pop · 103 BPM", notes: [233.1, 293.7, 349.2, 440.0] },
+    { id: "demo_20", name: "Time to Pretend", artists: [{ id: "da_mgmt", name: "MGMT" }], album: { id: "dal_orac", name: "Oracular Spectacular" }, pool: "indie", color: "#3d7a64", vibe: "Synth-rock · 101 BPM", notes: [261.6, 329.6, 392.0, 523.3] }
+  ];
+
+  const DEMO_BONUS_TRACKS = [
+    { id: "demo_21", name: "Something About Us", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, pool: "electronic", color: "#3d6b5e", vibe: "Downtempo · 100 BPM", notes: [220.0, 261.6, 329.6, 415.3] },
+    { id: "demo_22", name: "Wait", artists: [{ id: "da_m83", name: "M83" }], album: { id: "dal_hurry", name: "Hurry Up, We're Dreaming" }, pool: "electronic", color: "#2d5a7b", vibe: "Dream pop · 82 BPM", notes: [246.9, 293.7, 370.0, 493.9] },
+    { id: "demo_23", name: "Jigsaw Falling Into Place", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, pool: "indie", color: "#965432", vibe: "Alt rock · 166 BPM", notes: [246.9, 293.7, 370.0, 440.0] },
+    { id: "demo_24", name: "Self Control", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, pool: "indie", color: "#3b6e52", vibe: "R&B ballad · 78 BPM", notes: [207.7, 261.6, 311.1, 415.3] }
+  ];
+
+  let activeAudioCtx = null;
+  let activeAudioTimer = null;
+  let playingDemoTrackId = null;
+
+  function stopDemoAudio() {
+    if (activeAudioTimer) {
+      clearTimeout(activeAudioTimer);
+      activeAudioTimer = null;
+    }
+    if (activeAudioCtx) {
+      try { activeAudioCtx.close(); } catch { /* noop */ }
+      activeAudioCtx = null;
+    }
+    playingDemoTrackId = null;
+    document.querySelectorAll(".demo-player.playing").forEach(el => {
+      el.classList.remove("playing");
+      const btn = el.querySelector("[data-demo-play]");
+      if (btn) btn.textContent = "Play Synth Preview";
+    });
+  }
+
+  function toggleDemoAudio(trackId, containerEl) {
+    if (playingDemoTrackId === trackId) {
+      stopDemoAudio();
+      return;
+    }
+    stopDemoAudio();
+
+    const meta = [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS].find(t => t.id === trackId);
+    if (!meta) return;
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      showStatus("Web Audio API is not supported in this browser.", true);
+      return;
+    }
+
+    const ctx = new AudioContextClass();
+    activeAudioCtx = ctx;
+    playingDemoTrackId = trackId;
+
+    const now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.11, now);
+    master.connect(ctx.destination);
+
+    // Play a soft warm arpeggiated chord loop (~3.6s)
+    const pattern = [...meta.notes, ...meta.notes.slice().reverse()];
+    pattern.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i % 2 === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.4);
+      gain.gain.setValueAtTime(0.001, now + i * 0.4);
+      gain.gain.exponentialRampToValueAtTime(0.7, now + i * 0.4 + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.4 + 0.55);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(now + i * 0.4);
+      osc.stop(now + i * 0.4 + 0.58);
+    });
+
+    containerEl.classList.add("playing");
+    const btn = containerEl.querySelector("[data-demo-play]");
+    if (btn) btn.textContent = "Stop Preview";
+
+    activeAudioTimer = setTimeout(() => {
+      stopDemoAudio();
+    }, pattern.length * 400 + 300);
+  }
+
+  // =========================================================
+  // APPLICATION STATE
+  // =========================================================
+  let isDemoMode = false;
+  let currentUser = null;
+  let activePool = [];          // array of song IDs currently battling
+  let currentPair = null;       // [idA, idB]
+  let undoStack = [];           // [{ pair, snapshot }]
+  let recentPairs = [];         // ["a|b", ...] cooldown queue
+  let recentTrackIds = [];      // last shown track IDs
+  let searchedSimilarArtists = new Set();
+  let sessionBattles = 0;
+  let pendingImportMode = "replace";
+
+  const rankingUI = {
+    songs: { view: "table", sort: "elo", minMatches: 1, scope: "all", query: "" },
+    artists: { view: "table", sort: "elo", minMatches: 1, scope: "all", query: "" },
+    albums: { view: "table", sort: "elo", minMatches: 1, scope: "all", query: "" }
+  };
+
+  function defaultState() {
+    return {
+      songs: {},
+      artists: {},
+      albums: {},
+      history: [],
+      totalBattles: 0,
+      biggestUpset: null, // { ts, winnerId, loserId, eloGap, expectedProb }
+      settings: {
+        dynamicK: true,
+        multiArtist: true,
+        blindMode: false
+      }
+    };
+  }
+
+  function storageKey() {
+    return isDemoMode ? LS_STATE_DEMO : LS_STATE_REAL;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(storageKey());
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        settings: { ...defaultState().settings, ...(parsed.settings || {}) }
+      };
+    } catch {
+      return defaultState();
+    }
+  }
+
+  let state = defaultState();
+
+  function saveState() {
+    try {
+      localStorage.setItem(storageKey(), JSON.stringify(state));
+    } catch (err) {
+      // If quota exceeded, trim history and retry once
+      if (state.history.length > 100) {
+        state.history = state.history.slice(0, 100);
+        try { localStorage.setItem(storageKey(), JSON.stringify(state)); } catch { /* noop */ }
+      }
+      showStatus("Browser storage is nearly full. Export a JSON backup in Data & Export.", true);
+    }
+  }
+
+  // =========================================================
+  // ELO ENGINE
+  // =========================================================
+  function expectedScore(ratingA, ratingB) {
+    return 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
+  }
+
+  function getKFactor(entity, isSong) {
+    if (!state.settings.dynamicK) {
+      return isSong ? 32 : 24;
+    }
+    const m = entity.matches || 0;
+    if (isSong) {
+      if (m < 8) return 40;
+      if (m < 20) return 28;
+      return 18;
+    }
+    if (m < 10) return 28;
+    if (m < 24) return 20;
+    return 14;
+  }
+
+  function applyEntityUpdate(entity, expected, actualScore, k) {
+    const delta = Math.round(k * (actualScore - expected));
+    entity.elo += delta;
+    entity.peakElo = Math.max(entity.peakElo ?? entity.elo, entity.elo);
+    entity.matches = (entity.matches || 0) + 1;
+    entity.lastDelta = delta;
+
+    if (actualScore === 1) {
+      entity.wins = (entity.wins || 0) + 1;
+      entity.streak = Math.max(0, entity.streak || 0) + 1;
+      entity.bestStreak = Math.max(entity.bestStreak || 0, entity.streak);
+    } else if (actualScore === 0) {
+      entity.losses = (entity.losses || 0) + 1;
+      entity.streak = 0;
+    } else {
+      entity.ties = (entity.ties || 0) + 1;
+    }
+    return delta;
+  }
+
+  function applyEloPair(entityA, entityB, scoreA, isSong) {
+    const expA = expectedScore(entityA.elo, entityB.elo);
+    const expB = 1 - expA;
+    const kA = getKFactor(entityA, isSong);
+    const kB = getKFactor(entityB, isSong);
+    const deltaA = applyEntityUpdate(entityA, expA, scoreA, kA);
+    const deltaB = applyEntityUpdate(entityB, expB, 1 - scoreA, kB);
+    return { deltaA, deltaB, expA };
+  }
+
+  function updateArtistsElo(songA, songB, scoreA) {
+    const idsA = state.settings.multiArtist && songA.artistIds?.length
+      ? songA.artistIds
+      : [songA.primaryArtistId];
+    const idsB = state.settings.multiArtist && songB.artistIds?.length
+      ? songB.artistIds
+      : [songB.primaryArtistId];
+
+    const setB = new Set(idsB.filter(Boolean));
+    const setA = new Set(idsA.filter(Boolean));
+
+    // Exclude shared artists so collabs vs same artist don't distort Elo
+    const uniqueA = idsA.filter(id => id && !setB.has(id) && state.artists[id]).map(id => state.artists[id]);
+    const uniqueB = idsB.filter(id => id && !setA.has(id) && state.artists[id]).map(id => state.artists[id]);
+
+    if (uniqueA.length === 0 || uniqueB.length === 0) return null;
+
+    const avgA = uniqueA.reduce((s, a) => s + a.elo, 0) / uniqueA.length;
+    const avgB = uniqueB.reduce((s, a) => s + a.elo, 0) / uniqueB.length;
+    const expA = expectedScore(avgA, avgB);
+    const expB = 1 - expA;
+
+    const scaleA = 1 / Math.sqrt(uniqueA.length);
+    const scaleB = 1 / Math.sqrt(uniqueB.length);
+
+    let primaryDeltaA = 0;
+    let primaryDeltaB = 0;
+
+    uniqueA.forEach((art, idx) => {
+      const d = applyEntityUpdate(art, expA, scoreA, getKFactor(art, false) * scaleA);
+      if (idx === 0) primaryDeltaA = d;
+    });
+    uniqueB.forEach((art, idx) => {
+      const d = applyEntityUpdate(art, expB, 1 - scoreA, getKFactor(art, false) * scaleB);
+      if (idx === 0) primaryDeltaB = d;
+    });
+
+    return { deltaA: primaryDeltaA, deltaB: primaryDeltaB, countA: uniqueA.length, countB: uniqueB.length };
+  }
+
+  function getTier(elo) {
+    if (elo >= 1320) return "S";
+    if (elo >= 1250) return "A";
+    if (elo >= 1180) return "B";
+    if (elo >= 1110) return "C";
+    return "D";
+  }
+
+  function getConfidence(matches) {
+    if (matches >= 8) return { label: "Established", established: true };
+    if (matches >= 3) return { label: "Calibrating", established: false };
+    return { label: "Provisional", established: false };
+  }
+
+  function ensureTrackInState(track) {
+    if (!track || !track.id) return null;
+    if (track.type && track.type !== "track") return null;
+
+    const artistsArr = (track.artists && track.artists.length)
+      ? track.artists
+      : [{ id: "unknown_artist", name: "Unknown Artist" }];
+    const primaryArtist = artistsArr[0];
+    const album = track.album || { id: "unknown_album", name: "Unknown Album", images: [] };
+    const image = (album.images && album.images[0] && album.images[0].url) || "";
+
+    if (!state.songs[track.id]) {
+      state.songs[track.id] = {
+        id: track.id,
+        name: track.name,
+        artistIds: artistsArr.map(a => a.id).filter(Boolean),
+        artistNames: artistsArr.map(a => a.name).join(", "),
+        primaryArtistId: primaryArtist.id,
+        albumId: album.id,
+        albumName: album.name,
+        image,
+        color: track.color || "",
+        vibe: track.vibe || "",
+        isDemo: Boolean(track.isDemo),
+        url: track.external_urls?.spotify || (track.isDemo ? "" : `https://open.spotify.com/track/${track.id}`),
+        elo: INITIAL_ELO,
+        peakElo: INITIAL_ELO,
+        wins: 0, losses: 0, ties: 0, matches: 0,
+        streak: 0, bestStreak: 0, lastDelta: 0
+      };
+    } else if (image && !state.songs[track.id].image) {
+      state.songs[track.id].image = image;
+    }
+
+    for (const art of artistsArr) {
+      if (!art.id) continue;
+      if (!state.artists[art.id]) {
+        state.artists[art.id] = {
+          id: art.id,
+          name: art.name,
+          image,
+          color: track.color || "",
+          url: art.external_urls?.spotify || (track.isDemo ? "" : `https://open.spotify.com/artist/${art.id}`),
+          elo: INITIAL_ELO,
+          peakElo: INITIAL_ELO,
+          wins: 0, losses: 0, ties: 0, matches: 0,
+          streak: 0, bestStreak: 0, lastDelta: 0
+        };
+      }
+    }
+
+    if (album.id && !state.albums[album.id]) {
+      state.albums[album.id] = {
+        id: album.id,
+        name: album.name,
+        artistName: primaryArtist.name,
+        image,
+        color: track.color || "",
+        url: album.external_urls?.spotify || (track.isDemo ? "" : `https://open.spotify.com/album/${album.id}`),
+        elo: INITIAL_ELO,
+        peakElo: INITIAL_ELO,
+        wins: 0, losses: 0, ties: 0, matches: 0,
+        streak: 0, bestStreak: 0, lastDelta: 0
+      };
+    }
+
+    return track.id;
+  }
+
+  function recordBattle(scoreA) {
+    if (!currentPair) return;
+    stopDemoAudio();
+
+    const [idA, idB] = currentPair;
+    const songA = state.songs[idA];
+    const songB = state.songs[idB];
+    if (!songA || !songB) return;
+
+    // Save snapshot for Undo
+    undoStack.push({
+      pair: [idA, idB],
+      snapshot: JSON.stringify(state)
+    });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+
+    const preEloA = songA.elo;
+    const preEloB = songB.elo;
+
+    // 1. Update Song Elo
+    const songDelta = applyEloPair(songA, songB, scoreA, true);
+
+    // 2. Track Biggest Upset
+    if (scoreA === 1 && preEloA < preEloB) {
+      const gap = preEloB - preEloA;
+      if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
+        state.biggestUpset = { ts: Date.now(), winnerId: idA, loserId: idB, eloGap: gap, expectedProb: songDelta.expA };
+      }
+    } else if (scoreA === 0 && preEloB < preEloA) {
+      const gap = preEloA - preEloB;
+      if (!state.biggestUpset || gap > state.biggestUpset.eloGap) {
+        state.biggestUpset = { ts: Date.now(), winnerId: idB, loserId: idA, eloGap: gap, expectedProb: 1 - songDelta.expA };
+      }
+    }
+
+    // 3. Update Artist Elo (multi-artist or primary, skipping shared artists)
+    const artistDelta = updateArtistsElo(songA, songB, scoreA);
+
+    // 4. Update Album Elo (skip if same album)
+    let albumDelta = null;
+    const albA = state.albums[songA.albumId];
+    const albB = state.albums[songB.albumId];
+    if (albA && albB && albA.id !== albB.id) {
+      albumDelta = applyEloPair(albA, albB, scoreA, false);
+    }
+
+    state.totalBattles += 1;
+    sessionBattles += 1;
+
+    state.history.unshift({
+      ts: Date.now(),
+      aId: idA,
+      bId: idB,
+      scoreA,
+      songDelta,
+      artistDelta,
+      albumDelta
+    });
+    if (state.history.length > MAX_HISTORY) state.history.pop();
+
+    saveState();
+    showDeltaToast(songA, songB, scoreA, songDelta, artistDelta, albumDelta);
+    updatePoolMeta();
+    document.getElementById("undoBtn").disabled = undoStack.length === 0;
+    nextMatch();
+  }
+
+  function undoLastBattle() {
+    const last = undoStack.pop();
+    if (!last) return;
+    stopDemoAudio();
+    state = JSON.parse(last.snapshot);
+    sessionBattles = Math.max(0, sessionBattles - 1);
+    saveState();
+    currentPair = last.pair;
+    renderArena();
+    updatePoolMeta();
+    document.getElementById("undoBtn").disabled = undoStack.length === 0;
+    const toast = document.getElementById("deltaToast");
+    toast.innerHTML = `<span>Reverted last battle. Ratings restored.</span>`;
+    toast.classList.add("show");
+  }
+
+  // =========================================================
+  // SMART MATCHMAKING WITH COOLDOWN
+  // =========================================================
+  function pairKey(a, b) {
+    return a < b ? `${a}|${b}` : `${b}|${a}`;
+  }
+
+  function registerPairShown(a, b) {
+    recentPairs.push(pairKey(a, b));
+    if (recentPairs.length > 15) recentPairs.shift();
+    recentTrackIds.push(a, b);
+    if (recentTrackIds.length > 6) recentTrackIds.splice(0, recentTrackIds.length - 6);
+  }
+
+  function pickPair(forcedFirstId = null) {
+    const uniqueIds = [...new Set(activePool)].filter(id => state.songs[id]);
+    if (uniqueIds.length < 2) return null;
+
+    const mode = document.getElementById("matchModeSelect").value;
+    const recentPairSet = new Set(recentPairs);
+    const recentTrackSet = new Set(uniqueIds.length >= 6 ? recentTrackIds.slice(-4) : []);
+
+    let poolForFirst = uniqueIds.filter(id => !recentTrackSet.has(id));
+    if (poolForFirst.length < 2) poolForFirst = uniqueIds;
+
+    let firstId = forcedFirstId && state.songs[forcedFirstId] ? forcedFirstId : null;
+
+    if (!firstId) {
+      if (mode === "random") {
+        firstId = poolForFirst[Math.floor(Math.random() * poolForFirst.length)];
+      } else if (mode === "discovery") {
+        const unranked = poolForFirst.filter(id => state.songs[id].matches === 0);
+        if (unranked.length > 0) {
+          firstId = unranked[Math.floor(Math.random() * unranked.length)];
+        } else {
+          const sorted = [...poolForFirst].sort((a, b) => state.songs[a].matches - state.songs[b].matches);
+          firstId = sorted[Math.floor(Math.random() * Math.min(5, sorted.length))];
+        }
+      } else if (mode === "championship") {
+        const byElo = [...uniqueIds].sort((a, b) => state.songs[b].elo - state.songs[a].elo);
+        const topCut = byElo.slice(0, Math.max(4, Math.ceil(byElo.length * 0.35)));
+        const freshTop = topCut.filter(id => !recentTrackSet.has(id));
+        const src = freshTop.length ? freshTop : topCut;
+        firstId = src[Math.floor(Math.random() * src.length)];
+      } else {
+        // Smart mode: bias toward fewer matches with small jitter
+        const sorted = [...poolForFirst].sort(
+          (a, b) => (state.songs[a].matches - state.songs[b].matches) + (Math.random() - 0.5) * 1.4
+        );
+        firstId = sorted[Math.floor(Math.random() * Math.min(8, sorted.length))];
+      }
+    }
+
+    const firstElo = state.songs[firstId].elo;
+    let opponents = uniqueIds.filter(id => id !== firstId && !recentPairSet.has(pairKey(firstId, id)));
+    if (opponents.length === 0) {
+      opponents = uniqueIds.filter(id => id !== firstId);
+    }
+
+    let secondId;
+    if (mode === "random") {
+      secondId = opponents[Math.floor(Math.random() * opponents.length)];
+    } else if (mode === "championship") {
+      const byElo = [...opponents].sort((a, b) => state.songs[b].elo - state.songs[a].elo);
+      const topOpp = byElo.slice(0, Math.min(6, byElo.length));
+      secondId = topOpp[Math.floor(Math.random() * topOpp.length)];
+    } else {
+      // Smart & Discovery: pick close Elo opponent
+      const byClose = [...opponents].sort(
+        (a, b) => Math.abs(state.songs[a].elo - firstElo) - Math.abs(state.songs[b].elo - firstElo)
+      );
+      const slice = byClose.slice(0, Math.min(6, byClose.length));
+      secondId = slice[Math.floor(Math.random() * slice.length)];
+    }
+
+    const pair = Math.random() < 0.5 ? [firstId, secondId] : [secondId, firstId];
+    registerPairShown(pair[0], pair[1]);
+    return pair;
+  }
+
+  function nextMatch(forcedFirstId = null) {
+    stopDemoAudio();
+    currentPair = pickPair(forcedFirstId);
+    if (!currentPair) {
+      document.getElementById("arenaContainer").classList.add("hidden");
+      document.getElementById("arenaEmpty").classList.remove("hidden");
+      return;
+    }
+    document.getElementById("arenaEmpty").classList.add("hidden");
+    document.getElementById("arenaContainer").classList.remove("hidden");
+    renderArena();
+  }
+
+  function queueSongForBattle(songId) {
+    if (!state.songs[songId]) return;
+    if (!activePool.includes(songId)) {
+      activePool.push(songId);
+    }
+    if (activePool.length < 2) {
+      const allIds = Object.keys(state.songs);
+      for (const id of allIds) {
+        if (!activePool.includes(id)) activePool.push(id);
+        if (activePool.length >= 20) break;
+      }
+    }
+    switchTab("battle");
+    updatePoolMeta();
+    nextMatch(songId);
+  }
+
+  // =========================================================
+  // SPOTIFY OAUTH 2.0 PKCE
+  // =========================================================
+  function getAuth() {
+    try { return JSON.parse(localStorage.getItem(LS_AUTH) || "{}"); }
+    catch { return {}; }
+  }
+
+  function saveAuth(patch) {
+    localStorage.setItem(LS_AUTH, JSON.stringify({ ...getAuth(), ...patch }));
+  }
+
+  function randomString(len = 64) {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    const arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, x => chars[x % chars.length]).join("");
+  }
+
+  async function sha256Base64Url(plain) {
+    const data = new TextEncoder().encode(plain);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+  }
+
+  async function startLogin() {
+    const rawId = document.getElementById("clientIdInput").value.trim() || DEFAULT_CLIENT_ID;
+    if (!rawId) {
+      showStatus("Please paste your Spotify Client ID first.", true);
+      document.getElementById("clientIdInput").focus();
+      return;
+    }
+    if (!/^[a-f0-9]{32}$/i.test(rawId)) {
+      showStatus("That doesn't look like a valid 32-character Spotify Client ID. Double-check the Developer Dashboard.", true);
+      return;
+    }
+
+    const wantWrite = document.getElementById("allowPlaylistWrite").checked;
+    const scopes = wantWrite ? [...BASE_SCOPES, WRITE_SCOPE] : BASE_SCOPES;
+
+    const verifier = randomString(64);
+    const challenge = await sha256Base64Url(verifier);
+    const oauthState = randomString(24);
+
+    saveAuth({ clientId: rawId, verifier, oauthState, hasWriteScope: wantWrite });
+
+    const params = new URLSearchParams({
+      client_id: rawId,
+      response_type: "code",
+      redirect_uri: REDIRECT_URI,
+      scope: scopes.join(" "),
+      state: oauthState,
+      code_challenge_method: "S256",
+      code_challenge: challenge
+    });
+    window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
+  }
+
+  async function handleCallbackIfPresent() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const returnedState = params.get("state");
+    const err = params.get("error");
+
+    if (err) {
+      showStatus(`Spotify authorization declined or failed: ${err}`, true);
+      window.history.replaceState({}, document.title, REDIRECT_URI);
+      return false;
+    }
+    if (!code) return false;
+
+    const auth = getAuth();
+    if (!returnedState || returnedState !== auth.oauthState) {
+      showStatus("OAuth state mismatch. Please click Connect with Spotify again.", true);
+      window.history.replaceState({}, document.title, REDIRECT_URI);
+      return false;
+    }
+
+    const body = new URLSearchParams({
+      client_id: auth.clientId,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: auth.verifier
+    });
+
+    const res = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body
+    });
+    const data = await res.json();
+    window.history.replaceState({}, document.title, REDIRECT_URI);
+
+    if (!res.ok) {
+      showStatus(`Token exchange failed: ${data.error_description || data.error}`, true);
+      return false;
+    }
+
+    saveAuth({
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token,
+      expiresAt: Date.now() + (data.expires_in - 60) * 1000,
+      verifier: null,
+      oauthState: null
+    });
+    return true;
+  }
+
+  async function refreshAccessToken() {
+    const auth = getAuth();
+    if (!auth.refreshToken || !auth.clientId) return null;
+
+    const body = new URLSearchParams({
+      client_id: auth.clientId,
+      grant_type: "refresh_token",
+      refresh_token: auth.refreshToken
+    });
+    const res = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body
+    });
+    const data = await res.json();
+    if (!res.ok) return null;
+
+    saveAuth({
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token || auth.refreshToken,
+      expiresAt: Date.now() + (data.expires_in - 60) * 1000
+    });
+    return data.access_token;
+  }
+
+  async function getValidToken() {
+    const auth = getAuth();
+    if (!auth.accessToken) return null;
+    if (Date.now() < (auth.expiresAt || 0)) return auth.accessToken;
+    return refreshAccessToken();
+  }
+
+  async function spotifyFetch(url, options = {}, attempt = 0) {
+    let token = await getValidToken();
+    if (!token) throw new Error("Your Spotify session expired. Please log out and reconnect.");
+
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {})
+      }
+    });
+
+    if (res.status === 401 && attempt === 0) {
+      token = await refreshAccessToken();
+      if (token) return spotifyFetch(url, options, 1);
+      throw new Error("Unauthorized (401). Please log out and reconnect Spotify.");
+    }
+
+    if (res.status === 429 && attempt < 3) {
+      const waitSec = Math.min(15, parseInt(res.headers.get("Retry-After") || "2", 10) + 1);
+      showStatus(`Spotify rate limit hit — retrying in ${waitSec}s...`);
+      await new Promise(r => setTimeout(r, waitSec * 1000));
+      return spotifyFetch(url, options, attempt + 1);
+    }
+
+    if (!res.ok) {
+      const msg = await res.text();
+      throw new Error(`Spotify API (${res.status}): ${msg.slice(0, 160)}`);
+    }
+    if (res.status === 204) return null;
+    return res.json();
+  }
+
+  // =========================================================
+  // DATA LOADERS (REAL SPOTIFY & DEMO)
+  // =========================================================
+  async function loadUserAndPlaylists() {
+    const me = await spotifyFetch("https://api.spotify.com/v1/me");
+    currentUser = me;
+    document.getElementById("userLabel").textContent = me.display_name || me.id;
+
+    const select = document.getElementById("sourceSelect");
+    select.innerHTML = `
+      <option value="__liked__">Liked Songs</option>
+      <option value="__top_short__">Top Tracks (Last 4 Weeks)</option>
+      <option value="__top_medium__">Top Tracks (Last 6 Months)</option>
+      <option value="__top_long__">Top Tracks (All Time)</option>
+    `;
+
+    let url = "https://api.spotify.com/v1/me/playlists?limit=50";
+    let pages = 0;
+    while (url && pages < 4) {
+      const data = await spotifyFetch(url);
+      for (const pl of data.items || []) {
+        if (!pl) continue;
+        const total = pl.items?.total ?? pl.tracks?.total ?? "?";
+        const opt = document.createElement("option");
+        opt.value = pl.id;
+        opt.textContent = `${pl.name} (${total})`;
+        select.appendChild(opt);
+      }
+      url = data.next;
+      pages++;
+    }
+  }
+
+  function populateDemoSources() {
+    const select = document.getElementById("sourceSelect");
+    select.innerHTML = Object.entries(DEMO_POOLS)
+      .map(([val, label]) => `<option value="${val}">${esc(label)}</option>`)
+      .join("");
+  }
+
+  async function fetchPlaylistTracksById(playlistId) {
+    const tracks = [];
+    let endpoint = `https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/items?limit=50`;
+    let pages = 0;
+
+    while (endpoint && tracks.length < MAX_TRACKS_PER_LOAD && pages < 10) {
+      let data;
+      try {
+        data = await spotifyFetch(endpoint);
+      } catch (err) {
+        if (pages === 0 && endpoint.includes("/items")) {
+          endpoint = `https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/tracks?limit=50`;
+          data = await spotifyFetch(endpoint);
+        } else {
+          throw err;
+        }
+      }
+
+      for (const entry of data.items || []) {
+        if (!entry || entry.is_local) continue;
+        const t = entry.item || entry.track;
+        if (t && t.type === "track" && t.id) tracks.push(t);
+      }
+      showStatus(`Loading playlist tracks... (${tracks.length} found)`);
+      endpoint = data.next;
+      pages++;
+    }
+    return tracks;
+  }
+
+  function ingestTracksIntoPool(tracks, append) {
+    const incoming = [];
+    for (const t of tracks) {
+      const id = ensureTrackInState(t);
+      if (id) incoming.push(id);
+    }
+
+    if (append && activePool.length > 0) {
+      const before = activePool.length;
+      activePool = [...new Set([...activePool, ...incoming])];
+      const added = activePool.length - before;
+      saveState();
+      updatePoolMeta();
+      showStatus(`Merged ${added} new tracks into pool (${activePool.length} total).`, false, true);
+      if (!currentPair && activePool.length >= 2) nextMatch();
+      return;
+    }
+
+    activePool = [...new Set(incoming)];
+    recentPairs = [];
+    recentTrackIds = [];
+    saveState();
+
+    if (activePool.length < 2) {
+      showStatus("Fewer than 2 playable tracks found in this source.", true);
+      return;
+    }
+
+    hideStatus();
+    updatePoolMeta();
+    nextMatch();
+  }
+
+  async function loadSelectedPool(append = false) {
+    const source = document.getElementById("sourceSelect").value;
+
+    if (isDemoMode) {
+      const subset = source === "__demo_electronic__"
+        ? DEMO_TRACKS.filter(t => t.pool === "electronic")
+        : source === "__demo_indie__"
+          ? DEMO_TRACKS.filter(t => t.pool === "indie")
+          : DEMO_TRACKS;
+      const tracks = subset.map(t => ({ ...t, isDemo: true, type: "track" }));
+      ingestTracksIntoPool(tracks, append);
+      return;
+    }
+
+    showStatus("Loading tracks from Spotify...");
+    const tracks = [];
+
+    try {
+      if (source === "__liked__") {
+        let url = "https://api.spotify.com/v1/me/tracks?limit=50";
+        let pages = 0;
+        while (url && tracks.length < MAX_TRACKS_PER_LOAD && pages < 10) {
+          const data = await spotifyFetch(url);
+          for (const entry of data.items || []) {
+            if (entry?.track?.id) tracks.push(entry.track);
+          }
+          showStatus(`Loading Liked Songs... (${tracks.length} found)`);
+          url = data.next;
+          pages++;
+        }
+      } else if (source.startsWith("__top_")) {
+        const range = source.replace("__top_", "").replace("__", "") + "_term";
+        const data = await spotifyFetch(`https://api.spotify.com/v1/me/top/tracks?limit=50&time_range=${range}`);
+        tracks.push(...(data.items || []));
+      } else {
+        const plTracks = await fetchPlaylistTracksById(source);
+        tracks.push(...plTracks);
+      }
+
+      ingestTracksIntoPool(tracks, append);
+    } catch (err) {
+      showStatus(
+        `${err.message} — Tip: Spotify-owned algorithmic playlists return 403/404 on Personal apps; use your own playlists or Liked Songs.`,
+        true
+      );
+    }
+  }
+
+  function parsePlaylistId(raw) {
+    const trimmed = raw.trim();
+    const urlMatch = trimmed.match(/playlist\/([A-Za-z0-9]+)/);
+    if (urlMatch) return urlMatch[1];
+    const uriMatch = trimmed.match(/spotify:playlist:([A-Za-z0-9]+)/);
+    if (uriMatch) return uriMatch[1];
+    if (/^[A-Za-z0-9]{15,30}$/.test(trimmed)) return trimmed;
+    return null;
+  }
+
+  async function loadCustomPlaylist() {
+    const raw = document.getElementById("customPlaylistInput").value;
+    if (isDemoMode) {
+      showStatus("Custom Spotify playlist URLs require connecting your Spotify account.", true);
+      return;
+    }
+    const id = parsePlaylistId(raw);
+    if (!id) {
+      showStatus("Could not parse a Spotify playlist ID from that link.", true);
+      return;
+    }
+    try {
+      showStatus("Loading custom playlist...");
+      const tracks = await fetchPlaylistTracksById(id);
+      ingestTracksIntoPool(tracks, false);
+      document.getElementById("customPlaylistInput").value = "";
+    } catch (err) {
+      showStatus(`Failed to load playlist: ${err.message}`, true);
+    }
+  }
+
+  async function addSimilarSongsToPool() {
+    if (activePool.length === 0) {
+      showStatus("Load a track pool first so we know which artists to match.", true);
+      return;
+    }
+
+    if (isDemoMode) {
+      const bonus = DEMO_BONUS_TRACKS.map(t => ({ ...t, isDemo: true, type: "track" }));
+      const before = activePool.length;
+      bonus.forEach(t => {
+        const id = ensureTrackInState(t);
+        if (id && !activePool.includes(id)) activePool.push(id);
+      });
+      saveState();
+      updatePoolMeta();
+      const added = activePool.length - before;
+      showStatus(
+        added > 0 ? `Added ${added} related demo tracks to your battle pool.` : "All bonus demo tracks are already in your pool.",
+        false,
+        added > 0
+      );
+      return;
+    }
+
+    showStatus("Searching Spotify catalog for related songs by artists in your pool...");
+
+    const allArtists = [...new Set(
+      activePool
+        .map(id => state.songs[id]?.artistNames?.split(",")[0]?.trim())
+        .filter(Boolean)
+    )];
+
+    let candidates = allArtists.filter(a => !searchedSimilarArtists.has(a));
+    if (candidates.length === 0) {
+      searchedSimilarArtists.clear();
+      candidates = allArtists;
+    }
+
+    const sample = candidates.sort(() => Math.random() - 0.5).slice(0, 4);
+    let added = 0;
+
+    try {
+      for (const artist of sample) {
+        searchedSimilarArtists.add(artist);
+        const q = encodeURIComponent(`artist:"${artist}"`);
+        // Spotify 2026 Search limit max is 10
+        const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10`);
+        for (const t of data.tracks?.items || []) {
+          const id = ensureTrackInState(t);
+          if (id && !activePool.includes(id)) {
+            activePool.push(id);
+            added++;
+          }
+        }
+      }
+      saveState();
+      updatePoolMeta();
+      showStatus(`Added ${added} similar tracks to your active pool (${activePool.length} total).`, false, true);
+    } catch (err) {
+      showStatus(`Could not load similar songs: ${err.message}`, true);
+    }
+  }
+
+  async function addCatalogSearchToPool() {
+    const query = document.getElementById("catalogSearchInput").value.trim();
+    if (!query) return;
+
+    if (isDemoMode) {
+      const q = query.toLowerCase();
+      const matches = [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS].filter(
+        t => t.name.toLowerCase().includes(q) || t.artists.some(a => a.name.toLowerCase().includes(q)) || t.album.name.toLowerCase().includes(q)
+      );
+      if (!matches.length) {
+        showStatus(`No demo tracks matched "${query}".`, true);
+        return;
+      }
+      ingestTracksIntoPool(matches.map(t => ({ ...t, isDemo: true, type: "track" })), activePool.length > 0);
+      document.getElementById("catalogSearchInput").value = "";
+      return;
+    }
+
+    try {
+      showStatus(`Searching Spotify for "${query}"...`);
+      // Spotify 2026 Search limit max is 10
+      const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=10`);
+      const items = data.tracks?.items || [];
+      if (!items.length) {
+        showStatus(`No tracks found for "${query}".`, true);
+        return;
+      }
+      ingestTracksIntoPool(items, activePool.length > 0);
+      document.getElementById("catalogSearchInput").value = "";
+    } catch (err) {
+      showStatus(`Search failed: ${err.message}`, true);
+    }
+  }
+
+  async function createSpotifyPlaylistFromTop() {
+    const resultEl = document.getElementById("createdPlaylistResult");
+    resultEl.innerHTML = "";
+
+    if (isDemoMode) {
+      showStatus("Connect your Spotify account to export rankings to a real Spotify playlist.", true);
+      return;
+    }
+
+    const name = document.getElementById("exportPlaylistName").value.trim() || "My Elo Top Tracks";
+    const count = parseInt(document.getElementById("exportPlaylistCount").value, 10) || 25;
+    const scope = document.getElementById("exportPlaylistScope").value;
+    const poolSet = new Set(activePool);
+
+    const ranked = Object.values(state.songs)
+      .filter(s => !s.isDemo && s.matches > 0 && (scope === "all" || poolSet.has(s.id)))
+      .sort((a, b) => b.elo - a.elo || b.wins - a.wins)
+      .slice(0, count);
+
+    if (ranked.length === 0) {
+      showStatus("Rank at least 1 song in this scope before exporting a playlist.", true);
+      return;
+    }
+
+    const btn = document.getElementById("createSpotifyPlaylistBtn");
+    btn.disabled = true;
+    showStatus(`Creating Spotify playlist "${name}" with ${ranked.length} tracks...`);
+
+    try {
+      let playlist;
+      const payload = JSON.stringify({
+        name,
+        description: `Generated by Spotify Elo Arena — Top ${ranked.length} tracks ranked by head-to-head Elo.`,
+        public: false
+      });
+
+      try {
+        playlist = await spotifyFetch("https://api.spotify.com/v1/me/playlists", {
+          method: "POST",
+          body: payload
+        });
+      } catch {
+        if (!currentUser?.id) throw new Error("Missing user ID to create playlist.");
+        playlist = await spotifyFetch(`https://api.spotify.com/v1/users/${encodeURIComponent(currentUser.id)}/playlists`, {
+          method: "POST",
+          body: payload
+        });
+      }
+
+      const uris = ranked.map(s => `spotify:track:${s.id}`);
+      for (let i = 0; i < uris.length; i += 100) {
+        const chunk = uris.slice(i, i + 100);
+        try {
+          await spotifyFetch(`https://api.spotify.com/v1/playlists/${playlist.id}/items`, {
+            method: "POST",
+            body: JSON.stringify({ uris: chunk })
+          });
+        } catch {
+          await spotifyFetch(`https://api.spotify.com/v1/playlists/${playlist.id}/tracks`, {
+            method: "POST",
+            body: JSON.stringify({ uris: chunk })
+          });
+        }
+      }
+
+      const url = playlist.external_urls?.spotify || `https://open.spotify.com/playlist/${playlist.id}`;
+      showStatus(`Created "${name}" with ${ranked.length} ranked tracks!`, false, true);
+      resultEl.innerHTML = `Playlist ready: <a href="${esc(url)}" target="_blank" rel="noopener">Open "${esc(name)}" in Spotify &rarr;</a>`;
+    } catch (err) {
+      showStatus(
+        `Playlist export failed: ${err.message} (Make sure you checked "Request playlist write access" when logging in.)`,
+        true
+      );
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // =========================================================
+  // RENDERING HELPERS
+  // =========================================================
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function fmtDelta(n) {
+    return n > 0 ? `+${n}` : `${n}`;
+  }
+
+  function renderCoverHtml(entity, cls = "cover-art") {
+    if (entity.image) {
+      return `<img class="${cls}" src="${esc(entity.image)}" alt="" loading="lazy" />`;
+    }
+    const initials = (entity.name || "?").split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+    const bg = entity.color || "#263245";
+    return `<div class="${cls}" style="background:linear-gradient(135deg, ${esc(bg)}, #141a23);" aria-hidden="true">${esc(initials)}</div>`;
+  }
+
+  function updatePoolMeta() {
+    const infoEl = document.getElementById("poolInfo");
+    const covWrap = document.getElementById("coverageWrap");
+    const covFill = document.getElementById("coverageFill");
+    const covText = document.getElementById("coverageText");
+    const counter = document.getElementById("sessionCounter");
+
+    if (activePool.length === 0) {
+      infoEl.textContent = "Select a source and click Load Pool";
+      covWrap.classList.add("hidden");
+    } else {
+      const rankedCount = activePool.filter(id => (state.songs[id]?.matches || 0) > 0).length;
+      const pct = Math.round((rankedCount / activePool.length) * 100);
+      infoEl.textContent = `${activePool.length} songs in pool · ${rankedCount} battled`;
+      covWrap.classList.remove("hidden");
+      covFill.style.width = `${pct}%`;
+      covText.textContent = `${pct}%`;
+    }
+
+    if (counter) {
+      counter.textContent = `${state.totalBattles} total`;
+    }
+  }
+
+  function renderFighter(containerId, song, opponent, side) {
+    const el = document.getElementById(containerId);
+    const art = state.artists[song.primaryArtistId];
+    const alb = state.albums[song.albumId];
+    const blind = Boolean(state.settings.blindMode);
+
+    const expWin = expectedScore(song.elo, opponent.elo);
+    const k = getKFactor(song, true);
+    const winGain = Math.round(k * (1 - expWin));
+    const lossDrop = Math.round(k * (0 - expWin));
+    const pctOdds = Math.round(expWin * 100);
+
+    const titleHtml = song.url
+      ? `<a href="${esc(song.url)}" target="_blank" rel="noopener">${esc(song.name)}</a>`
+      : esc(song.name);
+
+    const eloRowHtml = blind
+      ? `<span class="stat-chip blind">Blind Mode active — ratings hidden until vote</span>`
+      : `
+        <span class="stat-chip">Song <strong>${song.elo}</strong> (${song.wins}W-${song.losses}L)</span>
+        ${art ? `<span class="stat-chip">Artist <strong>${art.elo}</strong></span>` : ""}
+        ${alb ? `<span class="stat-chip">Album <strong>${alb.elo}</strong></span>` : ""}
+        <span class="stat-chip odds">${pctOdds}% win</span>
+      `;
+
+    const playerHtml = song.isDemo
+      ? `
+        <div class="demo-player" data-demo-card="${esc(song.id)}">
+          <div class="demo-player-top">
+            <div>
+              <div class="demo-tag">Interactive Demo Preview</div>
+              <div class="demo-vibe">${esc(song.vibe || "Studio Demo Track")}</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" data-demo-play="${esc(song.id)}">Play Synth Preview</button>
+          </div>
+          <div class="demo-bars" aria-hidden="true">
+            ${[42, 74, 58, 92, 65, 84, 48, 78, 60, 88, 52, 70].map((h, i) =>
+              `<span style="height:${h}%; animation-delay:${(i * 0.08).toFixed(2)}s"></span>`
+            ).join("")}
+          </div>
+        </div>
+      `
+      : `
+        <div class="embed-wrap">
+          <iframe
+            title="Spotify preview for ${esc(song.name)}"
+            src="https://open.spotify.com/embed/track/${encodeURIComponent(song.id)}?utm_source=generator&theme=0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy">
+          </iframe>
+        </div>
+      `;
+
+    const stakesText = blind ? (side === "A" ? "← / A" : "→ / D") : `${fmtDelta(winGain)} / ${fmtDelta(lossDrop)}`;
+
+    el.innerHTML = `
+      <div class="track-header">
+        ${renderCoverHtml(song, "cover-art")}
+        <div class="track-meta">
+          <div class="track-title" title="${esc(song.name)}">${titleHtml}</div>
+          <div class="track-artist" title="${esc(song.artistNames)}">${esc(song.artistNames)}</div>
+          <div class="track-album" title="${esc(song.albumName)}">${esc(song.albumName)}</div>
+        </div>
+      </div>
+      <div class="elo-row">${eloRowHtml}</div>
+      ${playerHtml}
+      <button class="btn btn-primary pick-btn" type="button" data-pick="${side}">
+        <span>Choose This Song (${side === "A" ? "←" : "→"})</span>
+        <span class="pick-stakes">${esc(stakesText)}</span>
+      </button>
+    `;
+
+    el.querySelector(".pick-btn").addEventListener("click", () => {
+      el.classList.add("winner-flash");
+      recordBattle(side === "A" ? 1 : 0);
+    });
+
+    const playBtn = el.querySelector("[data-demo-play]");
+    if (playBtn) {
+      const playerCard = el.querySelector(".demo-player");
+      playBtn.addEventListener("click", () => toggleDemoAudio(song.id, playerCard));
+    }
+  }
+
+  function renderArena() {
+    if (!currentPair) return;
+    const songA = state.songs[currentPair[0]];
+    const songB = state.songs[currentPair[1]];
+    if (!songA || !songB) return;
+    renderFighter("cardA", songA, songB, "A");
+    renderFighter("cardB", songB, songA, "B");
+  }
+
+  function colorDelta(n) {
+    const cls = n > 0 ? "delta-pos" : n < 0 ? "delta-neg" : "muted";
+    return `<span class="mono ${cls}">${fmtDelta(n)}</span>`;
+  }
+
+  function showDeltaToast(songA, songB, scoreA, sD, artD, albD) {
+    const toast = document.getElementById("deltaToast");
+    const headline = scoreA === 1
+      ? `<strong>${esc(songA.name)}</strong> defeated ${esc(songB.name)}`
+      : scoreA === 0
+        ? `<strong>${esc(songB.name)}</strong> defeated ${esc(songA.name)}`
+        : `<strong>Tie:</strong> ${esc(songA.name)} &amp; ${esc(songB.name)}`;
+
+    const details = [
+      `Song ${colorDelta(sD.deltaA)} / ${colorDelta(sD.deltaB)}`,
+      artD ? `Artist ${colorDelta(artD.deltaA)} / ${colorDelta(artD.deltaB)}` : `Artist <span class="muted">same</span>`,
+      albD ? `Album ${colorDelta(albD.deltaA)} / ${colorDelta(albD.deltaB)}` : `Album <span class="muted">same</span>`
+    ].join(" &middot; ");
+
+    toast.innerHTML = `<span>${headline}</span><span class="small">${details}</span>`;
+    toast.classList.add("show");
+  }
+
+  // =========================================================
+  // RANKINGS (TABLE & TIER LIST)
+  // =========================================================
+  function winRate(x) {
+    if (!x.matches) return 0;
+    return ((x.wins + x.ties * 0.5) / x.matches) * 100;
+  }
+
+  function renderRankingTab(tabKey, title, itemsMap, type) {
+    const container = document.getElementById(`tab-${tabKey}`);
+    const ui = rankingUI[tabKey];
+    const poolSet = new Set(activePool);
+
+    let list = Object.values(itemsMap).filter(x => (x.matches || 0) >= ui.minMatches);
+
+    if (ui.scope === "pool" && activePool.length > 0) {
+      if (type === "song") {
+        list = list.filter(x => poolSet.has(x.id));
+      } else if (type === "artist") {
+        const poolArtists = new Set();
+        activePool.forEach(sid => (state.songs[sid]?.artistIds || []).forEach(aid => poolArtists.add(aid)));
+        list = list.filter(x => poolArtists.has(x.id));
+      } else if (type === "album") {
+        const poolAlbums = new Set(activePool.map(sid => state.songs[sid]?.albumId).filter(Boolean));
+        list = list.filter(x => poolAlbums.has(x.id));
+      }
+    }
+
+    if (ui.query) {
+      const q = ui.query.toLowerCase();
+      list = list.filter(x =>
+        `${x.name} ${x.artistNames || x.artistName || ""} ${x.albumName || ""}`.toLowerCase().includes(q)
+      );
+    }
+
+    list.sort((a, b) => {
+      if (ui.sort === "winrate") return winRate(b) - winRate(a) || b.elo - a.elo;
+      if (ui.sort === "matches") return b.matches - a.matches || b.elo - a.elo;
+      if (ui.sort === "peak") return (b.peakElo || b.elo) - (a.peakElo || a.elo) || b.elo - a.elo;
+      return b.elo - a.elo || b.wins - a.wins;
+    });
+
+    const contentHtml = list.length === 0
+      ? `<p class="muted" style="padding:24px 0;">No ${tabKey} match your current filters yet. Record some battles in the Battle tab first!</p>`
+      : ui.view === "tiers"
+        ? renderTierBoardHtml(list, type)
+        : renderTableHtml(list, type);
+
+    container.innerHTML = `
+      <div class="surface panel-card">
+        <div class="ranking-controls">
+          <div>
+            <h2>${esc(title)}</h2>
+            <p class="small muted">${list.length} ranked ${list.length === 1 ? "entry" : "entries"}</p>
+          </div>
+          <div class="ranking-filters">
+            <input class="text-input" style="width:190px;" type="search" placeholder="Search ${tabKey}..." value="${esc(ui.query)}" data-r-query="${tabKey}" />
+            <select class="select-input select-sm" data-r-sort="${tabKey}">
+              <option value="elo" ${ui.sort === "elo" ? "selected" : ""}>Sort: Elo</option>
+              <option value="winrate" ${ui.sort === "winrate" ? "selected" : ""}>Sort: Win %</option>
+              <option value="matches" ${ui.sort === "matches" ? "selected" : ""}>Sort: Matches</option>
+              <option value="peak" ${ui.sort === "peak" ? "selected" : ""}>Sort: Peak Elo</option>
+            </select>
+            <select class="select-input select-sm" data-r-min="${tabKey}">
+              <option value="1" ${ui.minMatches === 1 ? "selected" : ""}>1+ matches</option>
+              <option value="3" ${ui.minMatches === 3 ? "selected" : ""}>3+ matches</option>
+              <option value="5" ${ui.minMatches === 5 ? "selected" : ""}>5+ matches</option>
+              <option value="8" ${ui.minMatches === 8 ? "selected" : ""}>8+ (Established)</option>
+            </select>
+            <select class="select-input select-sm" data-r-scope="${tabKey}">
+              <option value="all" ${ui.scope === "all" ? "selected" : ""}>All Ranked</option>
+              <option value="pool" ${ui.scope === "pool" ? "selected" : ""}>Current Pool</option>
+            </select>
+            <div class="view-segmented">
+              <button class="seg-btn ${ui.view === "table" ? "active" : ""}" type="button" data-r-view="table">Table</button>
+              <button class="seg-btn ${ui.view === "tiers" ? "active" : ""}" type="button" data-r-view="tiers">Tier List</button>
+            </div>
+          </div>
+        </div>
+        ${contentHtml}
+      </div>
+    `;
+
+    container.querySelector("[data-r-query]").addEventListener("input", e => {
+      ui.query = e.target.value;
+      renderRankingTab(tabKey, title, itemsMap, type);
+      const inp = container.querySelector("[data-r-query]");
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+    container.querySelector("[data-r-sort]").addEventListener("change", e => {
+      ui.sort = e.target.value;
+      renderRankingTab(tabKey, title, itemsMap, type);
+    });
+    container.querySelector("[data-r-min]").addEventListener("change", e => {
+      ui.minMatches = parseInt(e.target.value, 10);
+      renderRankingTab(tabKey, title, itemsMap, type);
+    });
+    container.querySelector("[data-r-scope]").addEventListener("change", e => {
+      ui.scope = e.target.value;
+      renderRankingTab(tabKey, title, itemsMap, type);
+    });
+    container.querySelectorAll("[data-r-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ui.view = btn.dataset.rView;
+        renderRankingTab(tabKey, title, itemsMap, type);
+      });
+    });
+
+    if (type === "song") {
+      container.querySelectorAll("[data-battle-song]").forEach(btn => {
+        btn.addEventListener("click", () => queueSongForBattle(btn.dataset.battleSong));
+      });
+    }
+  }
+
+  function renderTableHtml(list, type) {
+    return `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Tier</th>
+              <th>Name</th>
+              ${type === "song" ? "<th>Artist &amp; Album</th>" : ""}
+              ${type === "album" ? "<th>Artist</th>" : ""}
+              <th>Elo</th>
+              <th>Win %</th>
+              <th>W-L-T</th>
+              <th>Confidence</th>
+              ${type === "song" ? "<th></th>" : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map((x, i) => {
+              const tier = getTier(x.elo);
+              const conf = getConfidence(x.matches);
+              const wr = Math.round(winRate(x));
+              const rankClass = i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
+              const nameHtml = x.url
+                ? `<a class="entity-name" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`
+                : `<span class="entity-name">${esc(x.name)}</span>`;
+
+              return `
+                <tr>
+                  <td class="rank-cell ${rankClass}">${i + 1}</td>
+                  <td><span class="tier-pill tier-${tier}">${tier}</span></td>
+                  <td>
+                    <div class="entity-cell">
+                      ${renderCoverHtml(x, "thumb")}
+                      <div>
+                        ${nameHtml}
+                        ${x.streak >= 3 ? `<div class="small muted">${x.streak} win streak</div>` : ""}
+                      </div>
+                    </div>
+                  </td>
+                  ${type === "song" ? `<td class="small muted">${esc(x.artistNames)} &middot; ${esc(x.albumName)}</td>` : ""}
+                  ${type === "album" ? `<td class="small muted">${esc(x.artistName)}</td>` : ""}
+                  <td class="elo-cell">${x.elo}</td>
+                  <td class="mono small">${wr}%</td>
+                  <td class="mono small muted">${x.wins}-${x.losses}-${x.ties}</td>
+                  <td><span class="conf-badge ${conf.established ? "conf-established" : ""}">${conf.label}</span></td>
+                  ${type === "song" ? `<td><button class="btn btn-ghost btn-sm" type="button" data-battle-song="${esc(x.id)}">Battle</button></td>` : ""}
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderTierBoardHtml(list, type) {
+    const tiers = [
+      { key: "S", range: "1320+", items: [] },
+      { key: "A", range: "1250–1319", items: [] },
+      { key: "B", range: "1180–1249", items: [] },
+      { key: "C", range: "1110–1179", items: [] },
+      { key: "D", range: "< 1110", items: [] }
+    ];
+    const map = Object.fromEntries(tiers.map(t => [t.key, t]));
+    list.forEach(item => map[getTier(item.elo)].items.push(item));
+
+    return `
+      <div class="tier-board">
+        ${tiers.map(t => `
+          <div class="tier-row">
+            <div class="tier-label-col tier-${t.key}">
+              ${t.key}
+              <span>${t.range}</span>
+            </div>
+            <div class="tier-items">
+              ${t.items.length === 0
+                ? `<span class="small muted">No entries in ${t.key} tier yet</span>`
+                : t.items.map(x => `
+                  <div class="tier-tile" title="${esc(x.name)} — Elo ${x.elo}">
+                    ${renderCoverHtml(x, "thumb")}
+                    <div class="tier-tile-info">
+                      <div class="tier-tile-name">${esc(x.name)}</div>
+                      <div class="tier-tile-sub">${x.elo} · ${x.wins}W-${x.losses}L${x.ties ? `-${x.ties}T` : ""}</div>
+                    </div>
+                  </div>
+                `).join("")
+              }
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  // =========================================================
+  // INSIGHTS & HISTORY TAB
+  // =========================================================
+  function renderInsightsTab() {
+    const container = document.getElementById("tab-insights");
+    const rankedSongs = Object.values(state.songs).filter(s => s.matches > 0);
+    const rankedArtists = Object.values(state.artists).filter(a => a.matches > 0);
+
+    const topSong = [...rankedSongs].sort((a, b) => b.elo - a.elo)[0];
+    const topArtist = [...rankedArtists].sort((a, b) => b.elo - a.elo)[0];
+    const bestStreakSong = [...rankedSongs].sort((a, b) => (b.bestStreak || 0) - (a.bestStreak || 0))[0];
+
+    let upsetHtml = `<div class="metric-value">—</div><div class="metric-sub">No upsets recorded yet</div>`;
+    if (state.biggestUpset) {
+      const w = state.songs[state.biggestUpset.winnerId];
+      const l = state.songs[state.biggestUpset.loserId];
+      if (w && l) {
+        upsetHtml = `
+          <div class="metric-value">+${state.biggestUpset.eloGap} gap</div>
+          <div class="metric-sub" title="${esc(w.name)} beat ${esc(l.name)}">${esc(w.name)} beat ${esc(l.name)}</div>
+        `;
+      }
+    }
+
+    // 8-bucket Elo histogram
+    const buckets = [
+      { label: "<1080", min: -Infinity, max: 1079, count: 0 },
+      { label: "1080", min: 1080, max: 1129, count: 0 },
+      { label: "1130", min: 1130, max: 1179, count: 0 },
+      { label: "1180", min: 1180, max: 1219, count: 0 },
+      { label: "1220", min: 1220, max: 1269, count: 0 },
+      { label: "1270", min: 1270, max: 1319, count: 0 },
+      { label: "1320", min: 1320, max: 1369, count: 0 },
+      { label: "1370+", min: 1370, max: Infinity, count: 0 }
+    ];
+    rankedSongs.forEach(s => {
+      const b = buckets.find(x => s.elo >= x.min && s.elo <= x.max);
+      if (b) b.count++;
+    });
+    const maxBucket = Math.max(1, ...buckets.map(b => b.count));
+
+    container.innerHTML = `
+      <div class="insights-grid">
+        <div class="surface metric-card">
+          <div class="metric-label">Total Battles</div>
+          <div class="metric-value mono">${state.totalBattles}</div>
+          <div class="metric-sub">${rankedSongs.length} songs · ${rankedArtists.length} artists ranked</div>
+        </div>
+        <div class="surface metric-card">
+          <div class="metric-label">#1 Song</div>
+          <div class="metric-value mono">${topSong ? topSong.elo : "—"}</div>
+          <div class="metric-sub">${topSong ? esc(topSong.name) : "Battle to crown #1"}</div>
+        </div>
+        <div class="surface metric-card">
+          <div class="metric-label">#1 Artist</div>
+          <div class="metric-value mono">${topArtist ? topArtist.elo : "—"}</div>
+          <div class="metric-sub">${topArtist ? esc(topArtist.name) : "No artist ranked yet"}</div>
+        </div>
+        <div class="surface metric-card">
+          <div class="metric-label">Biggest Upset</div>
+          ${upsetHtml}
+        </div>
+      </div>
+
+      <div class="surface histogram-card">
+        <div class="flex-between">
+          <div>
+            <h3>Song Elo Distribution</h3>
+            <p class="small muted">How your ranked songs spread across Elo brackets (baseline 1200)${bestStreakSong?.bestStreak >= 2 ? ` · Best streak: ${esc(bestStreakSong.name)} (${bestStreakSong.bestStreak}W)` : ""}</p>
+          </div>
+        </div>
+        <div class="histogram-bars">
+          ${buckets.map(b => {
+            const pct = b.count === 0 ? 4 : Math.max(10, Math.round((b.count / maxBucket) * 100));
+            return `
+              <div class="hist-col" title="${b.label}: ${b.count} songs">
+                <span class="hist-count">${b.count}</span>
+                <div class="hist-bar" style="height:${pct}%; opacity:${b.count ? 0.9 : 0.16}"></div>
+                <span class="hist-label">${b.label}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+
+      <div class="surface panel-card">
+        <h3 style="margin-bottom:14px;">Recent Battle Log (${state.history.length} saved)</h3>
+        ${state.history.length === 0
+          ? `<p class="muted">No battles logged yet.</p>`
+          : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Matchup</th>
+                    <th>Result</th>
+                    <th>Deltas (Song / Art / Alb)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.history.slice(0, 80).map(h => {
+                    const a = state.songs[h.aId];
+                    const b = state.songs[h.bId];
+                    if (!a || !b) return "";
+                    const res = h.scoreA === 1
+                      ? `<strong>${esc(a.name)}</strong>`
+                      : h.scoreA === 0
+                        ? `<strong>${esc(b.name)}</strong>`
+                        : `<span class="muted">Tie</span>`;
+                    return `
+                      <tr>
+                        <td class="small muted">${new Date(h.ts).toLocaleString()}</td>
+                        <td>${esc(a.name)} <span class="muted">vs</span> ${esc(b.name)}</td>
+                        <td>${res}</td>
+                        <td class="mono small">
+                          ${colorDelta(h.songDelta.deltaA)} /
+                          ${h.artistDelta ? colorDelta(h.artistDelta.deltaA) : "—"} /
+                          ${h.albumDelta ? colorDelta(h.albumDelta.deltaA) : "—"}
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `
+        }
+      </div>
+    `;
+  }
+
+  function renderDataTab() {
+    document.getElementById("dynamicKToggle").checked = Boolean(state.settings.dynamicK);
+    document.getElementById("multiArtistToggle").checked = Boolean(state.settings.multiArtist);
+
+    const rankedSongs = Object.values(state.songs).filter(s => s.matches > 0).length;
+    document.getElementById("dataStats").innerHTML = `
+      <span class="stat-chip">Songs <strong>${rankedSongs}/${Object.keys(state.songs).length}</strong></span>
+      <span class="stat-chip">Artists <strong>${Object.keys(state.artists).length}</strong></span>
+      <span class="stat-chip">Albums <strong>${Object.keys(state.albums).length}</strong></span>
+      <span class="stat-chip">Battles <strong>${state.totalBattles}</strong></span>
+    `;
+  }
+
+  // =========================================================
+  // CSV & JSON BACKUP / MERGE
+  // =========================================================
+  function csvCell(val) {
+    const s = String(val ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function exportSongsCsv() {
+    const rows = Object.values(state.songs)
+      .filter(s => s.matches > 0)
+      .sort((a, b) => b.elo - a.elo || b.wins - a.wins);
+
+    if (rows.length === 0) {
+      showStatus("No ranked songs to export yet.", true);
+      return;
+    }
+
+    const header = ["Rank", "Tier", "Song", "Artists", "Album", "Elo", "PeakElo", "Wins", "Losses", "Ties", "Matches", "WinRatePct", "SpotifyURL"];
+    const lines = [header.join(",")];
+    rows.forEach((s, i) => {
+      lines.push([
+        i + 1, getTier(s.elo), s.name, s.artistNames, s.albumName,
+        s.elo, s.peakElo || s.elo, s.wins, s.losses, s.ties, s.matches,
+        winRate(s).toFixed(1), s.url
+      ].map(csvCell).join(","));
+    });
+
+    downloadFile(
+      lines.join("\n"),
+      `spotify-elo-songs-${new Date().toISOString().slice(0, 10)}.csv`,
+      "text/csv;charset=utf-8"
+    );
+    showStatus(`Exported ${rows.length} ranked songs to CSV.`, false, true);
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function mergeStates(base, incoming) {
+    const mergeMap = (target, src) => {
+      const out = { ...target };
+      for (const [id, item] of Object.entries(src || {})) {
+        if (!out[id] || (item.matches || 0) > (out[id].matches || 0)) {
+          out[id] = { ...item };
+        }
+      }
+      return out;
+    };
+
+    const mergedHistory = [...(base.history || []), ...(incoming.history || [])]
+      .sort((a, b) => b.ts - a.ts)
+      .filter((h, idx, arr) => idx === 0 || h.ts !== arr[idx - 1].ts || h.aId !== arr[idx - 1].aId)
+      .slice(0, MAX_HISTORY);
+
+    return {
+      ...defaultState(),
+      ...base,
+      songs: mergeMap(base.songs, incoming.songs),
+      artists: mergeMap(base.artists, incoming.artists),
+      albums: mergeMap(base.albums, incoming.albums),
+      history: mergedHistory,
+      totalBattles: Math.max(base.totalBattles || 0, incoming.totalBattles || 0, mergedHistory.length)
+    };
+  }
+
+  // =========================================================
+  // MODAL, NAVIGATION & NOTIFICATIONS
+  // =========================================================
+  let modalOnConfirm = null;
+
+  function openConfirmModal(title, message, onConfirm) {
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalMessage").textContent = message;
+    modalOnConfirm = onConfirm;
+    document.getElementById("modalBackdrop").classList.remove("hidden");
+  }
+
+  function closeConfirmModal() {
+    document.getElementById("modalBackdrop").classList.add("hidden");
+    modalOnConfirm = null;
+  }
+
+  function switchTab(name) {
+    if (name !== "battle") stopDemoAudio();
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    ["battle", "songs", "artists", "albums", "insights", "data"].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+    });
+
+    if (name === "songs") renderRankingTab("songs", "Song Elo Rankings", state.songs, "song");
+    if (name === "artists") renderRankingTab("artists", "Artist Elo Rankings", state.artists, "artist");
+    if (name === "albums") renderRankingTab("albums", "Album Elo Rankings", state.albums, "album");
+    if (name === "insights") renderInsightsTab();
+    if (name === "data") renderDataTab();
+  }
+
+  function showStatus(msg, isError = false, isSuccess = false) {
+    const banner = document.getElementById("statusBanner");
+    document.getElementById("statusText").textContent = msg;
+    banner.className = `status-banner show ${isError ? "error" : isSuccess ? "success" : ""}`;
+  }
+
+  function hideStatus() {
+    document.getElementById("statusBanner").classList.remove("show");
+  }
+
+  function enterAppView({ demo }) {
+    isDemoMode = demo;
+    state = loadState();
+    activePool = [];
+    currentPair = null;
+    undoStack = [];
+    sessionBattles = 0;
+
+    document.getElementById("loginView").classList.add("hidden");
+    document.getElementById("appView").classList.remove("hidden");
+    document.getElementById("mainNav").classList.remove("hidden");
+    document.getElementById("userControls").classList.remove("hidden");
+    document.getElementById("demoPill").classList.toggle("hidden", !demo);
+    document.getElementById("switchToSpotifyBtn").classList.toggle("hidden", !demo);
+    document.getElementById("logoutBtn").textContent = demo ? "Exit Demo" : "Log out";
+    document.getElementById("blindModeToggle").checked = Boolean(state.settings.blindMode);
+    document.getElementById("undoBtn").disabled = true;
+
+    switchTab("battle");
+    updatePoolMeta();
+
+    if (demo) {
+      document.getElementById("userLabel").textContent = "Sandbox Session";
+      populateDemoSources();
+      loadSelectedPool(false);
+    }
+  }
+
+  function exitToLoginView() {
+    stopDemoAudio();
+    if (!isDemoMode) {
+      const cid = getAuth().clientId || "";
+      localStorage.setItem(LS_AUTH, JSON.stringify({ clientId: cid }));
+    }
+    isDemoMode = false;
+    document.getElementById("appView").classList.add("hidden");
+    document.getElementById("mainNav").classList.add("hidden");
+    document.getElementById("userControls").classList.add("hidden");
+    document.getElementById("demoPill").classList.add("hidden");
+    document.getElementById("loginView").classList.remove("hidden");
+    hideStatus();
+  }
+
+  // =========================================================
+  // INITIALIZATION & EVENT BINDING
+  // =========================================================
+  async function init() {
+    document.getElementById("redirectUriText").textContent = REDIRECT_URI;
+    const savedAuth = getAuth();
+    document.getElementById("clientIdInput").value = savedAuth.clientId || DEFAULT_CLIENT_ID;
+
+    if (window.location.hostname === "localhost") {
+      document.getElementById("localhostWarning").classList.remove("hidden");
+    }
+
+    document.getElementById("statusClose").addEventListener("click", hideStatus);
+
+    document.getElementById("copyUriBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(REDIRECT_URI);
+        showStatus("Redirect URI copied to clipboard.", false, true);
+      } catch {
+        showStatus("Select and copy the Redirect URI shown in the box.", false);
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", startLogin);
+    document.getElementById("demoBtn").addEventListener("click", () => enterAppView({ demo: true }));
+    document.getElementById("switchToSpotifyBtn").addEventListener("click", exitToLoginView);
+    document.getElementById("logoutBtn").addEventListener("click", exitToLoginView);
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("loadSourceBtn").addEventListener("click", () => loadSelectedPool(false));
+    document.getElementById("appendSourceBtn").addEventListener("click", () => loadSelectedPool(true));
+    document.getElementById("expandSimilarBtn").addEventListener("click", addSimilarSongsToPool);
+    document.getElementById("toggleExtraSourcesBtn").addEventListener("click", () => {
+      document.getElementById("extraSourcesDrawer").classList.toggle("hidden");
+    });
+    document.getElementById("loadCustomPlaylistBtn").addEventListener("click", loadCustomPlaylist);
+    document.getElementById("catalogSearchBtn").addEventListener("click", addCatalogSearchToPool);
+    document.getElementById("catalogSearchInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") addCatalogSearchToPool();
+    });
+
+    document.getElementById("blindModeToggle").addEventListener("change", e => {
+      state.settings.blindMode = e.target.checked;
+      saveState();
+      renderArena();
+    });
+
+    document.getElementById("tieBtn").addEventListener("click", () => recordBattle(0.5));
+    document.getElementById("skipBtn").addEventListener("click", () => nextMatch());
+    document.getElementById("undoBtn").addEventListener("click", undoLastBattle);
+
+    // Settings & Data Tab
+    document.getElementById("dynamicKToggle").addEventListener("change", e => {
+      state.settings.dynamicK = e.target.checked;
+      saveState();
+      renderArena();
+    });
+    document.getElementById("multiArtistToggle").addEventListener("change", e => {
+      state.settings.multiArtist = e.target.checked;
+      saveState();
+    });
+    document.getElementById("createSpotifyPlaylistBtn").addEventListener("click", createSpotifyPlaylistFromTop);
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      downloadFile(
+        JSON.stringify(state, null, 2),
+        `spotify-elo-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        "application/json"
+      );
+      showStatus("JSON backup downloaded.", false, true);
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", exportSongsCsv);
+
+    document.getElementById("importReplaceBtn").addEventListener("click", () => {
+      pendingImportMode = "replace";
+      document.getElementById("importFile").click();
+    });
+    document.getElementById("importMergeBtn").addEventListener("click", () => {
+      pendingImportMode = "merge";
+      document.getElementById("importFile").click();
+    });
+
+    document.getElementById("importFile").addEventListener("change", async e => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!parsed.songs || !parsed.artists || !parsed.albums) {
+          throw new Error("Invalid backup file: missing songs, artists, or albums.");
+        }
+        state = pendingImportMode === "merge"
+          ? mergeStates(state, parsed)
+          : { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
+        saveState();
+        renderDataTab();
+        updatePoolMeta();
+        showStatus(`Backup ${pendingImportMode === "merge" ? "merged" : "imported"} successfully.`, false, true);
+      } catch (err) {
+        showStatus(`Import failed: ${err.message}`, true);
+      }
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      openConfirmModal(
+        "Reset All Elo Ratings?",
+        "This permanently erases all saved Song, Artist, and Album ratings and battle history in this browser. Export a JSON backup first if you want to keep a copy.",
+        () => {
+          state = defaultState();
+          undoStack = [];
+          activePool = [];
+          currentPair = null;
+          sessionBattles = 0;
+          saveState();
+          document.getElementById("arenaContainer").classList.add("hidden");
+          document.getElementById("arenaEmpty").classList.remove("hidden");
+          renderDataTab();
+          updatePoolMeta();
+          showStatus("All Elo ratings have been reset.", false, true);
+        }
+      );
+    });
+
+    document.getElementById("modalCancel").addEventListener("click", closeConfirmModal);
+    document.getElementById("modalBackdrop").addEventListener("click", e => {
+      if (e.target.id === "modalBackdrop") closeConfirmModal();
+    });
+    document.getElementById("modalConfirm").addEventListener("click", () => {
+      const fn = modalOnConfirm;
+      closeConfirmModal();
+      if (fn) fn();
+    });
+
+    // Keyboard shortcuts on Battle tab
+    window.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeConfirmModal();
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (document.getElementById("tab-battle").classList.contains("hidden") || !currentPair) return;
+
+      const k = e.key.toLowerCase();
+      if (e.key === "ArrowLeft" || k === "a") { e.preventDefault(); recordBattle(1); }
+      else if (e.key === "ArrowRight" || k === "d") { e.preventDefault(); recordBattle(0); }
+      else if (k === "t") { e.preventDefault(); recordBattle(0.5); }
+      else if (k === "s") { e.preventDefault(); nextMatch(); }
+      else if (k === "z") { e.preventDefault(); undoLastBattle(); }
+      else if (k === "b") {
+        e.preventDefault();
+        state.settings.blindMode = !state.settings.blindMode;
+        document.getElementById("blindModeToggle").checked = state.settings.blindMode;
+        saveState();
+        renderArena();
+      }
+    });
+
+    // OAuth callback & session restore
+    await handleCallbackIfPresent();
+    const token = await getValidToken();
+    if (token) {
+      enterAppView({ demo: false });
+      try {
+        await loadUserAndPlaylists();
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+  }
+
+  init();
+})();
