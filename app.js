@@ -900,6 +900,9 @@
       document.getElementById("h2hScoreboard").classList.remove("hidden");
       document.getElementById("arenaContainer").classList.remove("hidden");
       renderH2hScoreboard();
+    } else if (currentPair) {
+      document.getElementById("arenaEmpty").classList.add("hidden");
+      document.getElementById("arenaContainer").classList.remove("hidden");
     }
     renderCalibrationBanner();
     renderArena();
@@ -1046,29 +1049,64 @@
 
   function registerPairShown(a, b) {
     recentPairs.push(pairKey(a, b));
-    if (recentPairs.length > 15) recentPairs.shift();
+    if (recentPairs.length > 50) recentPairs.shift();
     recentTrackIds.push(a, b);
     if (recentTrackIds.length > 6) recentTrackIds.splice(0, recentTrackIds.length - 6);
+  }
+
+  function getPlayedPairSetAndCounts(uniqueIds) {
+    const poolSet = new Set(uniqueIds);
+    const playedPairs = new Set();
+    const playedCounts = new Map();
+    for (const id of uniqueIds) playedCounts.set(id, 0);
+
+    for (const h of state.history) {
+      if (!h || !h.aId || !h.bId || h.aId === h.bId) continue;
+      const key = pairKey(h.aId, h.bId);
+      if (playedPairs.has(key)) continue;
+      playedPairs.add(key);
+      if (poolSet.has(h.aId) && poolSet.has(h.bId)) {
+        playedCounts.set(h.aId, (playedCounts.get(h.aId) || 0) + 1);
+        playedCounts.set(h.bId, (playedCounts.get(h.bId) || 0) + 1);
+      }
+    }
+    return { playedPairs, playedCounts };
   }
 
   function pickPair(forcedFirstId = null) {
     const uniqueIds = [...new Set(activePool)].filter(id => state.songs[id] && !isSongBlocked(state.songs[id]));
     if (uniqueIds.length < 2) return null;
 
+    const { playedPairs, playedCounts } = getPlayedPairSetAndCounts(uniqueIds);
+    const maxOpps = uniqueIds.length - 1;
+    const eligibleIds = uniqueIds.filter(id => (playedCounts.get(id) || 0) < maxOpps);
+    if (eligibleIds.length < 2) return null;
+
     const mode = document.getElementById("matchModeSelect").value;
     const recentPairSet = new Set(recentPairs);
-    const recentTrackSet = new Set(uniqueIds.length >= 6 ? recentTrackIds.slice(-4) : []);
+    const recentTrackSet = new Set(eligibleIds.length >= 6 ? recentTrackIds.slice(-4) : []);
 
-    let poolForFirst = uniqueIds.filter(id => !recentTrackSet.has(id));
-    if (poolForFirst.length < 2) poolForFirst = uniqueIds;
+    let poolForFirst = eligibleIds.filter(id => !recentTrackSet.has(id));
+    if (poolForFirst.length < 2) poolForFirst = eligibleIds;
 
     const effectivePinnedId = pinnedSongId && state.songs[pinnedSongId] && !isSongBlocked(state.songs[pinnedSongId])
       ? pinnedSongId
       : null;
 
-    let firstId = forcedFirstId && state.songs[forcedFirstId] && !isSongBlocked(state.songs[forcedFirstId])
+    const requestedFirstId = forcedFirstId && state.songs[forcedFirstId] && !isSongBlocked(state.songs[forcedFirstId])
       ? forcedFirstId
       : effectivePinnedId;
+
+    let firstId = null;
+    if (requestedFirstId) {
+      if ((playedCounts.get(requestedFirstId) || 0) < maxOpps) {
+        firstId = requestedFirstId;
+      } else {
+        const exhaustedName = state.songs[requestedFirstId]?.name || "This song";
+        if (pinnedSongId === requestedFirstId) pinnedSongId = null;
+        showStatus(`"${exhaustedName}" has already battled every song in this pool — switched to remaining unplayed matchups.`, false);
+      }
+    }
 
     if (!firstId) {
       if (mode === "random") {
@@ -1082,7 +1120,7 @@
           firstId = sorted[Math.floor(Math.random() * Math.min(5, sorted.length))];
         }
       } else if (mode === "championship") {
-        const byElo = [...uniqueIds].sort((a, b) => state.songs[b].elo - state.songs[a].elo);
+        const byElo = [...eligibleIds].sort((a, b) => state.songs[b].elo - state.songs[a].elo);
         const topCut = byElo.slice(0, Math.max(4, Math.ceil(byElo.length * 0.35)));
         const freshTop = topCut.filter(id => !recentTrackSet.has(id));
         const src = freshTop.length ? freshTop : topCut;
@@ -1097,10 +1135,12 @@
     }
 
     const firstElo = state.songs[firstId].elo;
-    let opponents = uniqueIds.filter(id => id !== firstId && !recentPairSet.has(pairKey(firstId, id)));
-    if (opponents.length === 0) {
-      opponents = uniqueIds.filter(id => id !== firstId);
-    }
+    const unplayedOpps = uniqueIds.filter(id => id !== firstId && !playedPairs.has(pairKey(firstId, id)));
+    if (unplayedOpps.length === 0) return null;
+
+    // Soft-avoid pairs already skipped/shown in this session unless all unplayed opponents were skipped
+    const nonSkippedOpps = unplayedOpps.filter(id => !recentPairSet.has(pairKey(firstId, id)));
+    const opponents = nonSkippedOpps.length > 0 ? nonSkippedOpps : unplayedOpps;
 
     let secondId;
     if (mode === "random") {
@@ -1118,7 +1158,7 @@
       secondId = slice[Math.floor(Math.random() * slice.length)];
     }
 
-    const keepFixedLeft = Boolean(forcedFirstId || effectivePinnedId);
+    const keepFixedLeft = Boolean(firstId && (forcedFirstId === firstId || effectivePinnedId === firstId));
     const pair = keepFixedLeft ? [firstId, secondId] : (Math.random() < 0.5 ? [firstId, secondId] : [secondId, firstId]);
     registerPairShown(pair[0], pair[1]);
     return pair;
@@ -1179,7 +1219,20 @@
       pinnedSongId = null;
       renderCalibrationBanner();
       document.getElementById("arenaContainer").classList.add("hidden");
-      document.getElementById("arenaEmpty").classList.remove("hidden");
+      const emptyEl = document.getElementById("arenaEmpty");
+      const playableCount = [...new Set(activePool)].filter(id => state.songs[id] && !isSongBlocked(state.songs[id])).length;
+      if (playableCount >= 2) {
+        emptyEl.innerHTML = `
+          <h2>All Matchups Completed!</h2>
+          <p class="muted">Every unique pair across these ${playableCount} songs has already been battled (no repeats). Load another source or tap <strong>Options &rarr; + 50 Similar Songs</strong>.</p>
+        `;
+      } else {
+        emptyEl.innerHTML = `
+          <h2>Ready to battle?</h2>
+          <p class="muted">Pick a playlist or Liked Songs above and tap <strong>Load</strong>.</p>
+        `;
+      }
+      emptyEl.classList.remove("hidden");
       return;
     }
     document.getElementById("arenaEmpty").classList.add("hidden");
@@ -3828,7 +3881,7 @@
           renderCalibrationBanner();
           document.getElementById("arenaContainer").classList.add("hidden");
           if (battleMode === "h2h") updateH2hUiState();
-          else document.getElementById("arenaEmpty").classList.remove("hidden");
+          else nextMatch();
           renderDataTab();
           updatePoolMeta();
           showStatus("All Elo ratings have been reset.", false, true);
