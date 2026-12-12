@@ -1502,67 +1502,485 @@
     }
   }
 
+  let cachedTopArtistNames = null;
+  let similarContext = {
+    items: [],
+    selectedIds: new Set()
+  };
+
+  function normalizeTitleKey(name) {
+    return String(name || "")
+      .toLowerCase()
+      .replace(/\s*[-(\[].*$/, "")
+      .replace(/[^\w\s]/g, "")
+      .trim();
+  }
+
+  function isNoisyTrackVariant(name) {
+    return /\b(remix|live|instrumental|acoustic|sped\s*up|slowed|karaoke|demo|commentary|a\s*cappella|8d\s*audio)\b/i.test(String(name || ""));
+  }
+
+  async function getTopArtistBoostSet() {
+    if (cachedTopArtistNames) return cachedTopArtistNames;
+    if (isDemoMode) {
+      cachedTopArtistNames = new Set();
+      return cachedTopArtistNames;
+    }
+    try {
+      const data = await spotifyFetch("https://api.spotify.com/v1/me/top/artists?limit=25&time_range=long_term");
+      cachedTopArtistNames = new Set((data.items || []).map(a => a.name.toLowerCase()));
+    } catch {
+      cachedTopArtistNames = new Set();
+    }
+    return cachedTopArtistNames;
+  }
+
+  function getWeightedArtistsForSimilar(topArtistSet) {
+    const stats = new Map();
+    const poolSet = new Set(activePool);
+
+    for (const id of activePool) {
+      const song = state.songs[id];
+      if (!song || isSongBlocked(song)) continue;
+      const primary = song.artistNames?.split(",")[0]?.trim();
+      if (!primary) continue;
+      const key = primary.toLowerCase();
+      if (!stats.has(key)) {
+        stats.set(key, { name: primary, poolCount: 0, libCount: 0, eloBonus: 0 });
+      }
+      const entry = stats.get(key);
+      entry.poolCount += 1;
+      entry.eloBonus += Math.max(0, (song.elo || INITIAL_ELO) - INITIAL_ELO) / 60;
+    }
+
+    for (const song of Object.values(state.songs)) {
+      if (!song || isSongBlocked(song)) continue;
+      const primary = song.artistNames?.split(",")[0]?.trim();
+      if (!primary) continue;
+      const entry = stats.get(primary.toLowerCase());
+      if (entry) entry.libCount += 1;
+    }
+
+    const all = Array.from(stats.values()).map(a => ({
+      ...a,
+      score: a.poolCount * 3 + Math.min(6, a.libCount) + a.eloBonus + (topArtistSet.has(a.name.toLowerCase()) ? 8 : 0)
+    }));
+
+    // Exclude 1-hit wonders whenever we have artists with 2+ songs or Top Artist status
+    const strong = all.filter(a => a.poolCount >= 2 || a.libCount >= 2 || topArtistSet.has(a.name.toLowerCase()));
+    const pool = strong.length >= 3 ? strong : all;
+    return pool.sort((a, b) => (b.score + Math.random() * 2.5) - (a.score + Math.random() * 2.5));
+  }
+
+  function renderSimilarPickerList() {
+    const listEl = document.getElementById("similarPickerList");
+    const addBtn = document.getElementById("similarAddSelectedBtn");
+    if (!listEl || !addBtn) return;
+
+    if (similarContext.items.length === 0) {
+      listEl.innerHTML = `<p class="small muted">No new clean suggestions found for this batch. Tap <strong>New Batch</strong> to check more artists.</p>`;
+      addBtn.disabled = true;
+      addBtn.textContent = "Add Selected (0)";
+      return;
+    }
+
+    listEl.innerHTML = similarContext.items.map(t => {
+      const checked = similarContext.selectedIds.has(t.id) ? "checked" : "";
+      const artistLabel = (t.artists || []).map(a => a.name).join(", ");
+      const imgUrl = t.album?.images?.[0]?.url || "";
+      const thumbHtml = imgUrl
+        ? `<img class="thumb" src="${esc(imgUrl)}" alt="" loading="lazy" />`
+        : renderCoverHtml({ name: t.name, color: t.color }, "thumb");
+      return `
+        <label class="picker-row">
+          <input type="checkbox" data-similar-id="${esc(t.id)}" ${checked} />
+          ${thumbHtml}
+          <div class="picker-info">
+            <div class="picker-title">${esc(t.name)}</div>
+            <div class="picker-sub">${esc(artistLabel)}${t.album?.name ? ` · ${esc(t.album.name)}` : ""}</div>
+          </div>
+        </label>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll("[data-similar-id]").forEach(cb => {
+      cb.addEventListener("change", e => {
+        const id = e.target.dataset.similarId;
+        if (e.target.checked) similarContext.selectedIds.add(id);
+        else similarContext.selectedIds.delete(id);
+        updateSimilarSelectedCount();
+      });
+    });
+    updateSimilarSelectedCount();
+  }
+
+  function updateSimilarSelectedCount() {
+    const addBtn = document.getElementById("similarAddSelectedBtn");
+    if (!addBtn) return;
+    const n = similarContext.selectedIds.size;
+    addBtn.disabled = n === 0;
+    addBtn.textContent = `Add Selected (${n})`;
+  }
+
+  function closeSimilarModal() {
+    document.getElementById("similarModalBackdrop").classList.add("hidden");
+  }
+
   async function addSimilarSongsToPool() {
     if (activePool.length === 0) {
-      showStatus("Load a track pool first so we know which artists to match.", true);
+      showStatus("Load a track pool first so we know which artists you listen to.", true);
       return;
     }
+
+    const existingTitleKeys = new Set(
+      activePool.map(id => normalizeTitleKey(state.songs[id]?.name)).filter(Boolean)
+    );
 
     if (isDemoMode) {
-      const bonus = DEMO_BONUS_TRACKS.map(t => ({ ...t, isDemo: true, type: "track" }));
-      const before = activePool.length;
-      bonus.forEach(t => {
-        const id = ensureTrackInState(t);
-        if (id && !isSongBlocked(state.songs[id]) && !activePool.includes(id)) activePool.push(id);
-      });
-      saveState();
-      updatePoolMeta();
-      const added = activePool.length - before;
-      showStatus(
-        added > 0 ? `Added ${added} related demo tracks to your battle pool.` : "All unblocked bonus demo tracks are already in your pool.",
-        false,
-        added > 0
-      );
+      const candidates = DEMO_BONUS_TRACKS
+        .map(t => ({ ...t, isDemo: true, type: "track" }))
+        .filter(t => !activePool.includes(t.id) && !isSongBlocked({ id: t.id, artistIds: t.artists.map(a => a.id) }));
+      similarContext = { items: candidates, selectedIds: new Set() };
+      document.getElementById("similarModalSubtitle").textContent = "Tap the demo tracks you want to add:";
+      document.getElementById("similarModalBackdrop").classList.remove("hidden");
+      renderSimilarPickerList();
       return;
     }
 
-    showStatus("Searching Spotify catalog for related songs by artists in your pool...");
+    showStatus("Finding top clean hits from your heavy-rotation artists...");
+    const topArtistSet = await getTopArtistBoostSet();
+    const rankedArtists = getWeightedArtistsForSimilar(topArtistSet);
 
-    const allArtists = [...new Set(
-      activePool
-        .map(id => state.songs[id]?.artistNames?.split(",")[0]?.trim())
-        .filter(Boolean)
-    )];
-
-    let candidates = allArtists.filter(a => !searchedSimilarArtists.has(a));
+    let candidates = rankedArtists.filter(a => !searchedSimilarArtists.has(a.name));
     if (candidates.length === 0) {
       searchedSimilarArtists.clear();
-      candidates = allArtists;
+      candidates = rankedArtists;
     }
 
-    const sample = candidates.sort(() => Math.random() - 0.5).slice(0, 4);
-    let added = 0;
+    const sample = candidates.slice(0, 5);
+    const suggestions = [];
+    const seenIds = new Set(activePool);
 
     try {
       for (const artist of sample) {
-        searchedSimilarArtists.add(artist);
-        const q = encodeURIComponent(`artist:"${artist}"`);
+        searchedSimilarArtists.add(artist.name);
+        const q = encodeURIComponent(`artist:"${artist.name}"`);
         // Spotify 2026 Search limit max is 10
         const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10`);
+        let perArtistAdded = 0;
+
         for (const t of data.tracks?.items || []) {
-          const id = ensureTrackInState(t);
-          if (id && !isSongBlocked(state.songs[id]) && !activePool.includes(id)) {
-            activePool.push(id);
-            added++;
-          }
+          if (!t?.id || seenIds.has(t.id)) continue;
+          const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
+          if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
+          if (isNoisyTrackVariant(t.name)) continue;
+
+          const titleKey = normalizeTitleKey(t.name);
+          if (titleKey && existingTitleKeys.has(titleKey)) continue;
+
+          seenIds.add(t.id);
+          if (titleKey) existingTitleKeys.add(titleKey);
+          suggestions.push(t);
+          perArtistAdded += 1;
+          if (perArtistAdded >= 2) break; // Top 2 clean hits per artist, not 10 album cuts
         }
+        if (suggestions.length >= 12) break;
       }
-      saveState();
-      updatePoolMeta();
-      showStatus(`Added ${added} similar tracks to your active pool (${activePool.length} total).`, false, true);
+
+      hideStatus();
+      similarContext = { items: suggestions, selectedIds: new Set() };
+      document.getElementById("similarModalSubtitle").textContent =
+        `Top hits from ${sample.map(a => a.name).join(", ")} — tap songs you know:`;
+      document.getElementById("similarModalBackdrop").classList.remove("hidden");
+      renderSimilarPickerList();
     } catch (err) {
       showStatus(`Could not load similar songs: ${err.message}`, true);
     }
+  }
+
+  function confirmAddSimilarSelected() {
+    const chosen = similarContext.items.filter(t => similarContext.selectedIds.has(t.id));
+    closeSimilarModal();
+    if (chosen.length === 0) return;
+    ingestTracksIntoPool(chosen, true);
+  }
+
+  // =========================================================
+  // SPOTIFY LIFETIME STREAMING HISTORY JSON IMPORTER
+  // =========================================================
+  let historyImportContext = {
+    fileCount: 0,
+    rawPlays: 0,
+    aggregated: [] // [{ key, id, name, artist, album, plays, totalMs, synthetic }]
+  };
+
+  function parseSpotifyHistoryEntries(records) {
+    const map = new Map();
+    let validPlays = 0;
+
+    for (const rec of records) {
+      if (!rec || typeof rec !== "object") continue;
+      // Extended Streaming History vs 1-year Account Data
+      const ms = Number(rec.ms_played ?? rec.msPlayed ?? 0);
+      if (ms < 30000) continue; // Ignore < 30s skips
+
+      const uri = rec.spotify_track_uri || "";
+      const uriMatch = typeof uri === "string" ? uri.match(/^spotify:track:([A-Za-z0-9]+)$/) : null;
+      const trackId = uriMatch ? uriMatch[1] : null;
+
+      const trackName = (rec.master_metadata_track_name ?? rec.trackName ?? "").trim();
+      const artistName = (rec.master_metadata_album_artist_name ?? rec.artistName ?? "").trim();
+      const albumName = (rec.master_metadata_album_album_name ?? "").trim();
+
+      // Skip podcasts / audiobooks / empty metadata
+      if (!trackId && (!trackName || !artistName)) continue;
+      if (rec.episode_name && !trackId) continue;
+
+      validPlays += 1;
+      const key = trackId ? `id:${trackId}` : `name:${artistName.toLowerCase()}|${trackName.toLowerCase()}`;
+
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          id: trackId,
+          name: trackName || "Unknown Track",
+          artist: artistName || "Unknown Artist",
+          album: albumName || "Spotify History",
+          plays: 0,
+          totalMs: 0
+        });
+      }
+      const item = map.get(key);
+      item.plays += 1;
+      item.totalMs += ms;
+      if (trackName && item.name === "Unknown Track") item.name = trackName;
+      if (artistName && item.artist === "Unknown Artist") item.artist = artistName;
+      if (albumName && item.album === "Spotify History") item.album = albumName;
+    }
+
+    const list = Array.from(map.values())
+      .filter(item => {
+        if (item.id && state.blocked?.songs?.[item.id]) return false;
+        const known = item.id ? state.songs[item.id] : null;
+        if (known && isSongBlocked(known)) return false;
+        return true;
+      })
+      .sort((a, b) => b.plays - a.plays || b.totalMs - a.totalMs);
+
+    return { validPlays, list };
+  }
+
+  function getFilteredHistoryCandidates() {
+    const minPlays = parseInt(document.getElementById("historyMinPlaysSelect").value, 10) || 5;
+    const limit = parseInt(document.getElementById("historyLimitSelect").value, 10) || 100;
+    return historyImportContext.aggregated
+      .filter(x => x.plays >= minPlays)
+      .slice(0, limit);
+  }
+
+  function renderHistoryImportModal() {
+    const filtered = getFilteredHistoryCandidates();
+    const minPlays = document.getElementById("historyMinPlaysSelect").value;
+    document.getElementById("historySummaryText").textContent =
+      `Parsed ${historyImportContext.fileCount} file(s) · ${historyImportContext.rawPlays.toLocaleString()} plays (>=30s) · ${historyImportContext.aggregated.length.toLocaleString()} unique songs · ${filtered.length} matching ${minPlays}+ plays.`;
+
+    const previewEl = document.getElementById("historyPreviewList");
+    const confirmBtn = document.getElementById("historyImportConfirmBtn");
+    confirmBtn.disabled = filtered.length === 0;
+    confirmBtn.textContent = `Load ${filtered.length} Songs`;
+
+    if (filtered.length === 0) {
+      previewEl.innerHTML = `<p class="small muted">No songs meet that play count threshold. Try lowering Min Plays.</p>`;
+      return;
+    }
+
+    previewEl.innerHTML = filtered.slice(0, 30).map((item, idx) => {
+      const mins = Math.round(item.totalMs / 60000);
+      return `
+        <div class="picker-row" style="cursor:default;">
+          <span class="rank-cell">${idx + 1}</span>
+          <div class="picker-info">
+            <div class="picker-title">${esc(item.name)}</div>
+            <div class="picker-sub">${esc(item.artist)}${item.album ? ` · ${esc(item.album)}` : ""}</div>
+          </div>
+          <span class="picker-badge">${item.plays}x · ${mins}m</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function handleSpotifyHistoryFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    showStatus(`Reading ${files.length} Spotify history file(s)...`);
+    const allRecords = [];
+    for (const file of files) {
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed)) {
+          allRecords.push(...parsed);
+        }
+      } catch {
+        // Ignore invalid files and continue
+      }
+    }
+
+    const { validPlays, list } = parseSpotifyHistoryEntries(allRecords);
+    if (list.length === 0) {
+      showStatus("No valid Spotify music plays found in the selected file(s).", true);
+      return;
+    }
+
+    hideStatus();
+    historyImportContext = {
+      fileCount: files.length,
+      rawPlays: validPlays,
+      aggregated: list
+    };
+    document.getElementById("historyModalBackdrop").classList.remove("hidden");
+    renderHistoryImportModal();
+  }
+
+  function buildFallbackTrackFromHistory(item) {
+    const artistId = `hist_art_${item.artist.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+    const albumId = `hist_alb_${item.album.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+    return {
+      id: item.id,
+      type: "track",
+      name: item.name,
+      artists: [{ id: artistId, name: item.artist }],
+      album: { id: albumId, name: item.album, images: [] },
+      isDemo: isDemoMode
+    };
+  }
+
+  async function resolveAndLoadSpotifyHistory() {
+    const candidates = getFilteredHistoryCandidates();
+    const mode = document.getElementById("historyLoadModeSelect").value;
+    document.getElementById("historyModalBackdrop").classList.add("hidden");
+    if (candidates.length === 0) return;
+
+    const append = mode === "merge" && activePool.length > 0;
+    const resolvedTracks = [];
+    const needLookup = [];
+
+    for (const item of candidates) {
+      if (item.id && state.songs[item.id]) {
+        const existing = state.songs[item.id];
+        if (!isSongBlocked(existing)) {
+          resolvedTracks.push({
+            id: existing.id,
+            type: "track",
+            name: existing.name,
+            artists: (existing.artistIds || []).map((aid, idx) => ({
+              id: aid,
+              name: idx === 0 ? existing.artistNames.split(",")[0].trim() : ""
+            })),
+            album: {
+              id: existing.albumId,
+              name: existing.albumName,
+              images: existing.image ? [{ url: existing.image }] : []
+            },
+            isDemo: Boolean(existing.isDemo)
+          });
+        }
+      } else {
+        needLookup.push(item);
+      }
+    }
+
+    if (isDemoMode) {
+      for (const item of needLookup) {
+        if (item.id) {
+          resolvedTracks.push(buildFallbackTrackFromHistory(item));
+        } else {
+          const qName = item.name.toLowerCase();
+          const qArt = item.artist.toLowerCase();
+          const demoMatch = [...DEMO_TRACKS, ...DEMO_BONUS_TRACKS].find(
+            d => d.name.toLowerCase() === qName || (d.name.toLowerCase().includes(qName) && d.artists.some(a => a.name.toLowerCase().includes(qArt)))
+          );
+          if (demoMatch) {
+            resolvedTracks.push({ ...demoMatch, isDemo: true, type: "track" });
+          } else {
+            resolvedTracks.push(buildFallbackTrackFromHistory({
+              ...item,
+              id: `hist_${qArt.replace(/[^a-z0-9]/g, "")}_${qName.replace(/[^a-z0-9]/g, "")}`
+            }));
+          }
+        }
+      }
+      ingestTracksIntoPool(resolvedTracks, append);
+      switchTab("battle");
+      showStatus(`Imported ${resolvedTracks.length} songs from Spotify history JSON.`, false, true);
+      return;
+    }
+
+    // Real Spotify resolution: try bulk GET /tracks?ids=..., fallback to single GET /tracks/{id} or search, and fallback to JSON metadata
+    const withId = needLookup.filter(x => x.id);
+    const withoutId = needLookup.filter(x => !x.id);
+    let bulkSupported = true;
+
+    for (let i = 0; i < withId.length; i += 50) {
+      const chunk = withId.slice(i, i + 50);
+      showStatus(`Resolving history tracks (${Math.min(i + chunk.length, withId.length)}/${withId.length})...`);
+      if (bulkSupported) {
+        try {
+          const idsParam = chunk.map(x => x.id).join(",");
+          const data = await spotifyFetch(`https://api.spotify.com/v1/tracks?ids=${idsParam}`);
+          const returned = data?.tracks || [];
+          chunk.forEach((item, idx) => {
+            const t = returned[idx];
+            if (t?.id && !isSongBlocked({ id: t.id, artistIds: (t.artists || []).map(a => a.id) })) {
+              resolvedTracks.push(t);
+            } else if (!t) {
+              resolvedTracks.push(buildFallbackTrackFromHistory(item));
+            }
+          });
+          continue;
+        } catch {
+          bulkSupported = false;
+        }
+      }
+
+      // Single-track fallback (concurrency 4)
+      for (let j = 0; j < chunk.length; j += 4) {
+        const sub = chunk.slice(j, j + 4);
+        const results = await Promise.all(sub.map(async item => {
+          try {
+            return await spotifyFetch(`https://api.spotify.com/v1/tracks/${encodeURIComponent(item.id)}`);
+          } catch {
+            return buildFallbackTrackFromHistory(item);
+          }
+        }));
+        for (const t of results) {
+          if (t?.id && !isSongBlocked({ id: t.id, artistIds: (t.artists || []).map(a => a.id) })) {
+            resolvedTracks.push(t);
+          }
+        }
+      }
+    }
+
+    // 1-year StreamingHistory_music_*.json without URI: resolve via Search (cap at 40 searches to protect quota)
+    const searchCap = withoutId.slice(0, 40);
+    for (let i = 0; i < searchCap.length; i++) {
+      const item = searchCap[i];
+      showStatus(`Matching tracks without IDs (${i + 1}/${searchCap.length})...`);
+      try {
+        const q = encodeURIComponent(`track:"${item.name}" artist:"${item.artist}"`);
+        const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=1`);
+        const t = data?.tracks?.items?.[0];
+        if (t?.id && !isSongBlocked({ id: t.id, artistIds: (t.artists || []).map(a => a.id) })) {
+          resolvedTracks.push(t);
+        }
+      } catch {
+        // Ignore failed search
+      }
+    }
+
+    ingestTracksIntoPool(resolvedTracks, append);
+    switchTab("battle");
+    showStatus(`Loaded ${resolvedTracks.length} songs from your Spotify history JSON!`, false, true);
   }
 
   async function addCatalogSearchToPool() {
@@ -2719,12 +3137,51 @@
     document.getElementById("shareNativeBtn").addEventListener("click", shareNativeImage);
     document.getElementById("shareCopyBtn").addEventListener("click", copyShareImage);
 
+    // Spotify Streaming History JSON Importer
+    const triggerHistoryFilePicker = () => document.getElementById("spotifyHistoryFileInput").click();
+    document.getElementById("importSpotifyHistoryBtn").addEventListener("click", triggerHistoryFilePicker);
+    document.getElementById("dataImportHistoryBtn").addEventListener("click", triggerHistoryFilePicker);
+    document.getElementById("historyPickOtherBtn").addEventListener("click", triggerHistoryFilePicker);
+    document.getElementById("spotifyHistoryFileInput").addEventListener("change", e => {
+      const files = e.target.files;
+      if (files && files.length) handleSpotifyHistoryFiles(files);
+      e.target.value = "";
+    });
+    document.getElementById("historyMinPlaysSelect").addEventListener("change", renderHistoryImportModal);
+    document.getElementById("historyLimitSelect").addEventListener("change", renderHistoryImportModal);
+    document.getElementById("historyImportConfirmBtn").addEventListener("click", resolveAndLoadSpotifyHistory);
+    document.getElementById("historyModalClose").addEventListener("click", () => {
+      document.getElementById("historyModalBackdrop").classList.add("hidden");
+    });
+    document.getElementById("historyModalBackdrop").addEventListener("click", e => {
+      if (e.target.id === "historyModalBackdrop") document.getElementById("historyModalBackdrop").classList.add("hidden");
+    });
+
+    // Similar Songs Checklist Modal
+    document.getElementById("similarModalClose").addEventListener("click", closeSimilarModal);
+    document.getElementById("similarCancelBtn").addEventListener("click", closeSimilarModal);
+    document.getElementById("similarModalBackdrop").addEventListener("click", e => {
+      if (e.target.id === "similarModalBackdrop") closeSimilarModal();
+    });
+    document.getElementById("similarSelectAllBtn").addEventListener("click", () => {
+      similarContext.items.forEach(t => similarContext.selectedIds.add(t.id));
+      renderSimilarPickerList();
+    });
+    document.getElementById("similarClearBtn").addEventListener("click", () => {
+      similarContext.selectedIds.clear();
+      renderSimilarPickerList();
+    });
+    document.getElementById("similarRefreshBtn").addEventListener("click", addSimilarSongsToPool);
+    document.getElementById("similarAddSelectedBtn").addEventListener("click", confirmAddSimilarSelected);
+
     // Keyboard shortcuts on Battle tab
     window.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         closeConfirmModal();
         closeBlockSheet();
         closeShareModal();
+        closeSimilarModal();
+        document.getElementById("historyModalBackdrop").classList.add("hidden");
         return;
       }
       const tag = document.activeElement?.tagName;

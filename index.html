@@ -215,6 +215,7 @@
             <div class="drawer-actions">
               <button id="appendSourceBtn" class="btn btn-secondary btn-sm" type="button">+ Merge Source</button>
               <button id="expandSimilarBtn" class="btn btn-secondary btn-sm" type="button">+ Similar Songs</button>
+              <button id="importSpotifyHistoryBtn" class="btn btn-secondary btn-sm" type="button">History JSON</button>
               <button id="toggleExtraSourcesBtn" class="btn btn-ghost btn-sm" type="button">Search / URL</button>
             </div>
 
@@ -369,6 +370,19 @@
           <section class="surface data-card data-card-wide">
             <div class="flex-between">
               <div>
+                <h3>Import Lifetime Spotify History</h3>
+                <p class="muted small">
+                  Drop your <code>Streaming_History_Audio_*.json</code> (or <code>StreamingHistory_music_*.json</code>) files from Spotify Account &rarr; Privacy &rarr; Download your data to battle songs you actually played years ago.
+                </p>
+              </div>
+              <button id="dataImportHistoryBtn" class="btn btn-primary" type="button">Select History JSON(s)</button>
+              <input id="spotifyHistoryFileInput" type="file" accept="application/json,.json" multiple class="hidden" />
+            </div>
+          </section>
+
+          <section class="surface data-card data-card-wide">
+            <div class="flex-between">
+              <div>
                 <h3>Local Backup</h3>
                 <p class="muted small">Saved automatically in this browser.</p>
               </div>
@@ -440,6 +454,82 @@
         <button id="shareNativeBtn" class="btn btn-primary hidden" type="button">Share...</button>
         <button id="shareDownloadBtn" class="btn btn-primary" type="button">Download PNG</button>
         <button id="shareCopyBtn" class="btn btn-secondary" type="button">Copy Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Spotify Streaming History Modal -->
+  <div id="historyModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="surface modal-card share-modal-card">
+      <div class="flex-between">
+        <h3 id="historyModalTitle">Import Spotify History</h3>
+        <button id="historyModalClose" class="icon-btn" type="button" aria-label="Close history dialog">&times;</button>
+      </div>
+      <p id="historySummaryText" class="small muted"></p>
+
+      <div class="export-row">
+        <div class="field-group">
+          <label for="historyMinPlaysSelect" class="field-label">Min Plays (&ge;30s each)</label>
+          <select id="historyMinPlaysSelect" class="select-input">
+            <option value="2">2+ plays</option>
+            <option value="3">3+ plays</option>
+            <option value="5" selected>5+ plays</option>
+            <option value="10">10+ plays</option>
+            <option value="20">20+ plays</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="historyLimitSelect" class="field-label">Max Tracks</label>
+          <select id="historyLimitSelect" class="select-input">
+            <option value="50">Top 50</option>
+            <option value="100" selected>Top 100</option>
+            <option value="200">Top 200</option>
+            <option value="400">Top 400</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="historyLoadModeSelect" class="field-label">Pool Action</label>
+        <select id="historyLoadModeSelect" class="select-input">
+          <option value="merge" selected>Merge into current pool</option>
+          <option value="replace">Replace current pool</option>
+        </select>
+      </div>
+
+      <div id="historyPreviewList" class="picker-list"></div>
+
+      <div class="modal-actions">
+        <button id="historyPickOtherBtn" class="btn btn-ghost" type="button">Choose Files</button>
+        <button id="historyImportConfirmBtn" class="btn btn-primary" type="button">Load Songs</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pick Similar Songs Modal (Tap songs you know) -->
+  <div id="similarModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="similarModalTitle">
+    <div class="surface modal-card share-modal-card">
+      <div class="flex-between">
+        <div>
+          <h3 id="similarModalTitle">Tap Songs You Know</h3>
+          <p id="similarModalSubtitle" class="small muted">Top clean hits from your most-played artists.</p>
+        </div>
+        <button id="similarModalClose" class="icon-btn" type="button" aria-label="Close similar songs dialog">&times;</button>
+      </div>
+
+      <div class="flex-between">
+        <div style="display:flex; gap:8px;">
+          <button id="similarSelectAllBtn" class="btn btn-ghost btn-sm" type="button">Select All</button>
+          <button id="similarClearBtn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+        </div>
+        <button id="similarRefreshBtn" class="btn btn-secondary btn-sm" type="button">New Batch</button>
+      </div>
+
+      <div id="similarPickerList" class="picker-list"></div>
+
+      <div class="modal-actions">
+        <button id="similarCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="similarAddSelectedBtn" class="btn btn-primary" type="button" disabled>Add Selected (0)</button>
       </div>
     </div>
   </div>
