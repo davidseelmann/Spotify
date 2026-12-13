@@ -1235,14 +1235,7 @@
         return;
       }
       if (h2hState.idx >= h2hState.rounds.length) {
-        if (
-          h2hState.endless &&
-          !h2hState.finished &&
-          h2hState.cursorA &&
-          h2hState.cursorB &&
-          !h2hState.cursorA.exhausted &&
-          !h2hState.cursorB.exhausted
-        ) {
+        if (canGrowH2hRounds(h2hState)) {
           loadMoreH2hEndlessThenAdvance();
           return;
         }
@@ -1260,16 +1253,7 @@
       renderH2hScoreboard();
       renderArena();
 
-      if (
-        h2hState.endless &&
-        !h2hState.finished &&
-        h2hState.rounds.length - h2hState.idx <= 3 &&
-        !h2hPrefetching &&
-        h2hState.cursorA &&
-        h2hState.cursorB &&
-        !h2hState.cursorA.exhausted &&
-        !h2hState.cursorB.exhausted
-      ) {
+      if (h2hState.rounds.length - h2hState.idx <= 3 && !h2hPrefetching && canGrowH2hRounds(h2hState)) {
         prefetchMoreH2hEndless();
       }
       return;
@@ -1515,40 +1499,74 @@
   let h2hSeriesSeq = 0;
 
   function createH2hCursor(artist) {
+    const rawId = artist.id ? String(artist.id) : "";
+    const isSyntheticId = rawId.startsWith("lib_") || rawId.startsWith("top_") || rawId.startsWith("local_");
     return {
-      id: artist.id,
+      id: rawId,
       name: artist.name,
-      triedTopTracks: false,
+      resolvedArtistId: isSyntheticId ? "" : rawId,
+      stage: 0, // 0=top-tracks, 1=artist:"name" search, 2=unquoted search, 3=artist albums, 4=variant/library backfill
       offset: 0,
+      albumOffset: 0,
+      albumsQueue: [],
+      albumsExhausted: false,
       exhausted: false,
       seenKeys: [],
-      tracks: []
+      tracks: [],
+      variantQueue: []
     };
+  }
+
+  function canGrowH2hRounds(h2h) {
+    if (!h2h || !h2h.endless || h2h.finished || !h2h.cursorA || !h2h.cursorB) return false;
+    const pairableBuffered = Math.min(h2h.cursorA.tracks.length, h2h.cursorB.tracks.length);
+    if (pairableBuffered > h2h.rounds.length) return true;
+    const canA = h2h.cursorA.tracks.length > h2h.rounds.length || !h2h.cursorA.exhausted;
+    const canB = h2h.cursorB.tracks.length > h2h.rounds.length || !h2h.cursorB.exhausted;
+    return canA && canB;
   }
 
   async function fetchNextH2hArtistTracks(cursor, targetMinLength) {
     if (!cursor || cursor.exhausted || cursor.tracks.length >= targetMinLength) return;
-    const seen = new Set(cursor.seenKeys || []);
 
-    const pushCleanTracks = (rawTracks, includeVariants = false) => {
-      const targetName = cursor.name.toLowerCase();
+    const seen = new Set(cursor.seenKeys || []);
+    const variantSeen = new Set((cursor.variantQueue || []).map(v => v.titleKey));
+    const normName = s => String(s || "").trim().toLowerCase();
+    const targetName = normName(cursor.name);
+
+    const pushCleanTracks = (rawTracks, fallbackAlbumMeta = null) => {
       const sortedRaw = rawTracks.some(t => typeof t?.popularity === "number")
         ? [...rawTracks].sort((a, b) => (b?.popularity ?? -1) - (a?.popularity ?? -1))
         : rawTracks;
 
       let added = 0;
-      for (const t of sortedRaw) {
-        if (!t || !t.id || (t.type && t.type !== "track")) continue;
+      for (const rawTrack of sortedRaw) {
+        if (!rawTrack || !rawTrack.id || (rawTrack.type && rawTrack.type !== "track")) continue;
+        const t = (!rawTrack.album && fallbackAlbumMeta)
+          ? { ...rawTrack, type: "track", album: fallbackAlbumMeta }
+          : { ...rawTrack, type: "track" };
+
         const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
         const matchesArtist =
-          artistIds.includes(cursor.id) ||
-          (t.artists || []).some(a => a.name && a.name.toLowerCase() === targetName);
+          (cursor.resolvedArtistId && artistIds.includes(cursor.resolvedArtistId)) ||
+          (cursor.id && artistIds.includes(cursor.id)) ||
+          (t.artists || []).some(a => normName(a.name) === targetName);
         if (!matchesArtist) continue;
         if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
-        if (!includeVariants && isNoisyTrackVariant(t.name)) continue;
 
         const titleKey = normalizeTitleKey(t.name) || t.id;
         if (seen.has(t.id) || seen.has(titleKey)) continue;
+
+        if (isNoisyTrackVariant(t.name)) {
+          if (!variantSeen.has(titleKey)) {
+            const vId = ensureTrackInState(t);
+            if (vId) {
+              variantSeen.add(titleKey);
+              cursor.variantQueue.push({ songId: vId, titleKey });
+            }
+          }
+          continue;
+        }
 
         seen.add(t.id);
         seen.add(titleKey);
@@ -1564,65 +1582,195 @@
 
     if (isDemoMode) {
       const demoTracks = (DEMO_H2H_CATALOG[cursor.id] || []).map(t => ({ ...t, type: "track", isDemo: true }));
-      pushCleanTracks(demoTracks, true);
+      pushCleanTracks(demoTracks);
       cursor.exhausted = true;
       return;
     }
 
-    // 1. Try /artists/{id}/top-tracks once when available
-    if (!cursor.triedTopTracks) {
-      cursor.triedTopTracks = true;
-      if (
-        cursor.id &&
-        !String(cursor.id).startsWith("lib_") &&
-        !String(cursor.id).startsWith("top_") &&
-        !String(cursor.id).startsWith("local_")
-      ) {
+    // Stage 0: Try /artists/{id}/top-tracks once when available
+    if (cursor.stage === 0) {
+      if (cursor.resolvedArtistId) {
         try {
-          const data = await spotifyFetch(`https://api.spotify.com/v1/artists/${encodeURIComponent(cursor.id)}/top-tracks?market=from_token`);
-          pushCleanTracks(data.tracks || [], false);
+          const data = await spotifyFetch(`https://api.spotify.com/v1/artists/${encodeURIComponent(cursor.resolvedArtistId)}/top-tracks?market=from_token`);
+          pushCleanTracks(data.tracks || []);
         } catch {
-          // Removed on 2026 Development-Mode apps; continue with popularity-ordered search
+          // Removed on 2026 Development-Mode apps; continue seamlessly to Search + Discography
+        }
+      }
+      cursor.stage = 1;
+      cursor.offset = 0;
+    }
+
+    // Stage 1: Paged Search with artist:"name" (follows data.tracks.next, never aborts on items.length < 10)
+    if (cursor.stage === 1) {
+      let dryPages = 0;
+      while (cursor.tracks.length < targetMinLength && cursor.offset < 250 && dryPages < 7) {
+        const q = encodeURIComponent(`artist:"${cursor.name}"`);
+        const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${cursor.offset}`);
+        const page = data.tracks || {};
+        const items = page.items || [];
+        cursor.offset += 10;
+
+        if (items.length === 0) {
+          cursor.stage = 2;
+          cursor.offset = 0;
+          break;
+        }
+
+        const added = pushCleanTracks(items);
+        if (added === 0) dryPages += 1;
+        else dryPages = 0;
+
+        if (!page.next || cursor.offset >= 250 || dryPages >= 7) {
+          cursor.stage = 2;
+          cursor.offset = 0;
+          break;
         }
       }
     }
 
-    // 2. Page downward through Spotify catalog search (limit=10 max per request)
-    let dryPages = 0;
-    while (!cursor.exhausted && cursor.tracks.length < targetMinLength && cursor.offset < 990 && dryPages < 4) {
-      const q = encodeURIComponent(`artist:"${cursor.name}"`);
-      const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${cursor.offset}`);
-      const items = data.tracks?.items || [];
-      cursor.offset += 10;
+    // Stage 2: Unquoted Search (catches accented/punctuated/collab names missed by artist:"..." quotes)
+    if (cursor.stage === 2 && cursor.tracks.length < targetMinLength) {
+      let dryPages = 0;
+      while (cursor.tracks.length < targetMinLength && cursor.offset < 150 && dryPages < 5) {
+        const q = encodeURIComponent(cursor.name);
+        const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${cursor.offset}`);
+        const page = data.tracks || {};
+        const items = page.items || [];
+        cursor.offset += 10;
 
-      if (items.length === 0) {
-        cursor.exhausted = true;
-        break;
-      }
+        if (items.length === 0) {
+          cursor.stage = 3;
+          break;
+        }
 
-      const added = pushCleanTracks(items, false);
-      if (added === 0) dryPages += 1;
-      else dryPages = 0;
+        const added = pushCleanTracks(items);
+        if (added === 0) dryPages += 1;
+        else dryPages = 0;
 
-      if (items.length < 10 || cursor.offset >= 990) {
-        cursor.exhausted = true;
-        break;
+        if (!page.next || cursor.offset >= 150 || dryPages >= 5) {
+          cursor.stage = 3;
+          break;
+        }
       }
     }
 
-    if (dryPages >= 4) cursor.exhausted = true;
+    // Stage 3: Artist Albums & Singles (/artists/{id}/albums + /albums/{id}/tracks)
+    if (cursor.stage === 3 && cursor.tracks.length < targetMinLength) {
+      if (!cursor.resolvedArtistId) {
+        try {
+          const q = encodeURIComponent(cursor.name);
+          const aData = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=artist&limit=5`);
+          const exact = (aData.artists?.items || []).find(a => normName(a.name) === targetName) || aData.artists?.items?.[0];
+          if (exact?.id) cursor.resolvedArtistId = exact.id;
+        } catch {
+          // Ignore resolution failure
+        }
+      }
+
+      if (!cursor.resolvedArtistId) {
+        cursor.stage = 4;
+      } else {
+        let albumReads = 0;
+        while (cursor.tracks.length < targetMinLength && albumReads < 12) {
+          if (cursor.albumsQueue.length === 0 && !cursor.albumsExhausted) {
+            try {
+              const albData = await spotifyFetch(
+                `https://api.spotify.com/v1/artists/${encodeURIComponent(cursor.resolvedArtistId)}/albums?include_groups=album,single&limit=10&offset=${cursor.albumOffset}`
+              );
+              const items = albData.items || [];
+              cursor.albumOffset += 10;
+              for (const alb of items) {
+                if (alb?.id) {
+                  cursor.albumsQueue.push({
+                    id: alb.id,
+                    name: alb.name || "Single / Album",
+                    images: alb.images || [],
+                    external_urls: alb.external_urls
+                  });
+                }
+              }
+              if (!albData.next || items.length === 0 || cursor.albumOffset >= 100) {
+                cursor.albumsExhausted = true;
+              }
+            } catch {
+              cursor.albumsExhausted = true;
+            }
+          }
+
+          if (cursor.albumsQueue.length === 0) {
+            cursor.stage = 4;
+            break;
+          }
+
+          const nextAlb = cursor.albumsQueue.shift();
+          albumReads += 1;
+          try {
+            const trData = await spotifyFetch(`https://api.spotify.com/v1/albums/${encodeURIComponent(nextAlb.id)}/tracks?limit=50`);
+            pushCleanTracks(trData.items || [], nextAlb);
+          } catch {
+            // Skip inaccessible album
+          }
+        }
+      }
+    }
+
+    // Stage 4: Library & saved variant backfill when clean studio catalog is exhausted
+    if (cursor.stage === 4 && cursor.tracks.length < targetMinLength) {
+      const libMatches = Object.values(state.songs)
+        .filter(s => {
+          if (!s || isSongBlocked(s)) return false;
+          const ids = s.artistIds || [];
+          const hasId = (cursor.resolvedArtistId && ids.includes(cursor.resolvedArtistId)) || (cursor.id && ids.includes(cursor.id));
+          const hasName = String(s.artistNames || "").split(",").some(n => normName(n) === targetName);
+          return hasId || hasName;
+        })
+        .sort((a, b) => (b.elo - a.elo) || (b.matches - a.matches));
+
+      for (const s of libMatches) {
+        const titleKey = normalizeTitleKey(s.name) || s.id;
+        if (seen.has(s.id) || seen.has(titleKey)) continue;
+        seen.add(s.id);
+        seen.add(titleKey);
+        cursor.tracks.push(s.id);
+        if (cursor.tracks.length >= targetMinLength) break;
+      }
+
+      while (cursor.tracks.length < targetMinLength && cursor.variantQueue.length > 0) {
+        const v = cursor.variantQueue.shift();
+        if (seen.has(v.songId) || seen.has(v.titleKey)) continue;
+        seen.add(v.songId);
+        seen.add(v.titleKey);
+        cursor.tracks.push(v.songId);
+      }
+
+      cursor.seenKeys = Array.from(seen);
+      if (cursor.variantQueue.length === 0) {
+        cursor.exhausted = true;
+      }
+    }
   }
 
   async function appendH2hRounds(targetTotalRounds, expectedSeriesId) {
     if (!h2hState || h2hState.seriesId !== expectedSeriesId) return 0;
     const { cursorA, cursorB } = h2hState;
-    await Promise.all([
-      fetchNextH2hArtistTracks(cursorA, targetTotalRounds),
-      fetchNextH2hArtistTracks(cursorB, targetTotalRounds)
-    ]);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await Promise.all([
+        fetchNextH2hArtistTracks(cursorA, targetTotalRounds),
+        fetchNextH2hArtistTracks(cursorB, targetTotalRounds)
+      ]);
+      if (!h2hState || h2hState.seriesId !== expectedSeriesId || h2hState.finished) return 0;
+      const buffered = Math.min(cursorA.tracks.length, cursorB.tracks.length);
+      if (buffered >= targetTotalRounds || (cursorA.tracks.length <= h2hState.rounds.length && cursorA.exhausted) || (cursorB.tracks.length <= h2hState.rounds.length && cursorB.exhausted)) {
+        break;
+      }
+      if (buffered > h2hState.rounds.length) break;
+    }
 
     if (!h2hState || h2hState.seriesId !== expectedSeriesId || h2hState.finished) return 0;
-    const maxAvail = Math.min(cursorA.tracks.length, cursorB.tracks.length, targetTotalRounds);
+    const maxAvail = h2hState.endless
+      ? Math.min(cursorA.tracks.length, cursorB.tracks.length)
+      : Math.min(cursorA.tracks.length, cursorB.tracks.length, targetTotalRounds);
     let added = 0;
     for (let i = h2hState.rounds.length; i < maxAvail; i++) {
       h2hState.rounds.push({
@@ -1635,9 +1783,6 @@
         skipped: false
       });
       added += 1;
-    }
-    if (cursorA.tracks.length <= h2hState.rounds.length && cursorA.exhausted) {
-      cursorB.exhausted = cursorB.exhausted;
     }
     return added;
   }
@@ -1726,12 +1871,20 @@
     try {
       const cursorA = createH2hCursor(artistA);
       const cursorB = createH2hCursor(artistB);
-      await Promise.all([
-        fetchNextH2hArtistTracks(cursorA, initialTarget),
-        fetchNextH2hArtistTracks(cursorB, initialTarget)
-      ]);
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await Promise.all([
+          fetchNextH2hArtistTracks(cursorA, initialTarget),
+          fetchNextH2hArtistTracks(cursorB, initialTarget)
+        ]);
+        const ready = Math.min(cursorA.tracks.length, cursorB.tracks.length);
+        if (ready >= initialTarget || (cursorA.exhausted && cursorA.tracks.length <= ready) || (cursorB.exhausted && cursorB.tracks.length <= ready)) {
+          break;
+        }
+      }
 
-      const count = Math.min(cursorA.tracks.length, cursorB.tracks.length, initialTarget);
+      const count = isEndless
+        ? Math.min(cursorA.tracks.length, cursorB.tracks.length)
+        : Math.min(cursorA.tracks.length, cursorB.tracks.length, initialTarget);
       if (count < 1) {
         showStatus("Could not find enough playable hits for one of the selected artists.", true);
         return;
@@ -2402,8 +2555,10 @@
   function normalizeTitleKey(name) {
     return String(name || "")
       .toLowerCase()
-      .replace(/\s*[-(\[].*$/, "")
-      .replace(/[^\w\s]/g, "")
+      .replace(/\s*[-(\[][^\])]*\b(remaster(?:ed)?|live|acoustic|instrumental|remix|radio\s*edit|single\s*version|album\s*version|deluxe|bonus|explicit|clean|sped\s*up|slowed|demo|mono|stereo|edit|mix|version|feat\.?|ft\.?)\b.*$/i, "")
+      .replace(/\s*\([^)]*(?:feat\.?|ft\.?|with\s)[^)]*\)/gi, "")
+      .replace(/[^\p{L}\p{N}\s]/gu, "")
+      .replace(/\s+/g, " ")
       .trim();
   }
 
