@@ -2518,6 +2518,7 @@ button, .btn, .tab-btn, .subnav-btn, .seg-btn, .toggle-chip, select, input {
   border: 0;
   position: relative;
   animation: vsPulse 2.4s ease-in-out infinite;
+  isolation: isolate;
 }
 .vs-circle::after {
   content: "";
@@ -2525,7 +2526,7 @@ button, .btn, .tab-btn, .subnav-btn, .seg-btn, .toggle-chip, select, input {
   inset: 4px;
   border-radius: 50%;
   background: var(--bg);
-  z-index: 0;
+  z-index: -1;
 }
 .vs-circle { text-shadow: 0 0 12px rgba(255,255,255,0.6); }
 @keyframes vsPulse {
