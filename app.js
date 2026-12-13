@@ -907,7 +907,6 @@
 
     saveState();
     if (navigator.vibrate) navigator.vibrate(10);
-    showDeltaToast(songA, songB, scoreA, songDelta, artistDelta, albumDelta);
     updatePoolMeta();
     document.getElementById("undoBtn").disabled = undoStack.length === 0;
     nextMatch();
@@ -945,7 +944,6 @@
     document.getElementById("undoBtn").disabled = undoStack.length === 0;
     const toast = document.getElementById("deltaToast");
     toast.innerHTML = `<span>${last.wasSkip ? "Reverted skip." : "Reverted last battle. Ratings restored."}</span>`;
-    toast.classList.add("show");
   }
 
   // =========================================================

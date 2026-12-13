@@ -2634,3 +2634,19 @@ html { scroll-padding-bottom: 120px; -webkit-tap-highlight-color: transparent; }
   .status-banner.error.show { background: #3a1a1a; }
   .status-banner.success.show { background: #12301f; }
 }
+
+/* Elo-change toast removed: it covered the Choose button */
+#deltaToast, .delta-toast, .delta-toast.show { display: none !important; }
+
+@media (max-width: 768px) {
+  .arena-grid { gap: 8px; }
+  .fighter-card { padding: 10px; gap: 8px; border-radius: 14px; }
+  .fighter-card .track-header { gap: 10px; align-items: center; }
+  .cover-art { width: 44px; height: 44px; }
+  .track-title { font-size: 0.95rem; line-height: 1.2; }
+  .track-artist { font-size: 0.8rem; }
+  .fighter-card .elo-row { margin: 0; }
+  .fighter-card .embed-wrap { margin: 0; }
+  .fighter-card .pick-btn { min-height: 46px; padding: 8px 14px; }
+  .fighter-card .block-trigger-btn { align-self: flex-start; }
+}
