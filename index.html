@@ -268,6 +268,7 @@
               <select id="h2hRoundsSelect" class="select-input">
                 <option value="5">Best of 5 (Top 5 each)</option>
                 <option value="10" selected>Best of 10 (Top 10 each)</option>
+                <option value="endless">Endless (Top Songs Descending)</option>
               </select>
             </div>
             <button id="startH2hBtn" class="btn btn-primary h2h-start-btn" type="button">Start H2H</button>
@@ -287,7 +288,10 @@
           </div>
           <div class="h2h-score-meta">
             <span id="h2hRoundLabel" class="small muted">Round 1 of 10 · #1 Most Played vs #1 Most Played</span>
-            <button id="h2hResetBtn" class="btn btn-ghost btn-sm" type="button">Change Artists</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="h2hFinishBtn" class="btn btn-secondary btn-sm hidden" type="button">Finish</button>
+              <button id="h2hResetBtn" class="btn btn-ghost btn-sm" type="button">Change Artists</button>
+            </div>
           </div>
         </div>
 

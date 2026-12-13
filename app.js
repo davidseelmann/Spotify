@@ -82,42 +82,77 @@
     { id: "demo_24", name: "Self Control", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, pool: "indie", color: "#3b6e52", vibe: "R&B ballad · 78 BPM", notes: [207.7, 261.6, 311.1, 415.3] }
   ];
 
-  // Top 5 tracks per Demo artist ordered by Spotify popularity/streams for H2H Mode
+  // Top 12 tracks per Demo artist ordered by Spotify popularity/streams for H2H Mode
   const DEMO_H2H_CATALOG = {
     da_dp: [
       { id: "demo_03", name: "Get Lucky", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_pw", name: "Pharrell Williams" }], album: { id: "dal_ram", name: "Random Access Memories" }, color: "#8c6d3f", vibe: "Disco funk · #1 Hit", notes: [246.9, 293.7, 370.0, 493.9] },
       { id: "demo_02", name: "Instant Crush", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_jc", name: "Julian Casablancas" }], album: { id: "dal_ram", name: "Random Access Memories" }, color: "#8c6d3f", vibe: "Electro-rock · #2 Hit", notes: [293.7, 349.2, 440.0, 523.3] },
       { id: "demo_h_dp3", name: "One More Time", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #3 Hit", notes: [261.6, 329.6, 392.0, 523.3] },
       { id: "demo_25", name: "Around the World", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #4 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
-      { id: "demo_04", name: "Digital Love", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #5 Hit", notes: [220.0, 277.2, 329.6, 440.0] }
+      { id: "demo_04", name: "Digital Love", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "French house · #5 Hit", notes: [220.0, 277.2, 329.6, 440.0] },
+      { id: "demo_h_dp6", name: "Harder, Better, Faster, Stronger", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "Electro house · #6 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
+      { id: "demo_21", name: "Something About Us", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "Downtempo · #7 Hit", notes: [220.0, 261.6, 329.6, 415.3] },
+      { id: "demo_h_dp8", name: "Lose Yourself to Dance", artists: [{ id: "da_dp", name: "Daft Punk" }, { id: "da_pw", name: "Pharrell Williams" }], album: { id: "dal_ram", name: "Random Access Memories" }, color: "#8c6d3f", vibe: "Disco funk · #8 Hit", notes: [233.1, 293.7, 349.2, 466.2] },
+      { id: "demo_h_dp9", name: "Veridis Quo", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_disc", name: "Discovery" }, color: "#3d6b5e", vibe: "Synthwave · #9 Hit", notes: [196.0, 246.9, 293.7, 392.0] },
+      { id: "demo_h_dp10", name: "Da Funk", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_hw", name: "Homework" }, color: "#7a3e32", vibe: "Acid house · #10 Hit", notes: [196.0, 233.1, 293.7, 392.0] },
+      { id: "demo_h_dp11", name: "Giorgio by Moroder", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_ram", name: "Random Access Memories" }, color: "#8c6d3f", vibe: "Electronic suite · #11 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
+      { id: "demo_h_dp12", name: "Robot Rock", artists: [{ id: "da_dp", name: "Daft Punk" }], album: { id: "dal_haa", name: "Human After All" }, color: "#525866", vibe: "Electro rock · #12 Hit", notes: [246.9, 293.7, 370.0, 493.9] }
     ],
     da_ti: [
       { id: "demo_09", name: "The Less I Know The Better", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Psych-pop · #1 Hit", notes: [277.2, 329.6, 415.3, 493.9] },
       { id: "demo_10", name: "Let It Happen", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Neo-psychedelia · #2 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
       { id: "demo_h_ti3", name: "Borderline", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Psych-pop · #3 Hit", notes: [246.9, 329.6, 392.0, 493.9] },
       { id: "demo_h_ti4", name: "Eventually", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Synth-rock · #4 Hit", notes: [261.6, 311.1, 392.0, 466.2] },
-      { id: "demo_08", name: "Breathe Deeper", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Psychedelic disco · #5 Hit", notes: [261.6, 311.1, 392.0, 466.2] }
+      { id: "demo_08", name: "Breathe Deeper", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Psychedelic disco · #5 Hit", notes: [261.6, 311.1, 392.0, 466.2] },
+      { id: "demo_h_ti6", name: "New Person, Same Old Mistakes", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Synth psych · #6 Hit", notes: [233.1, 293.7, 349.2, 466.2] },
+      { id: "demo_h_ti7", name: "Feels Like We Only Go Backwards", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_lon", name: "Lonerism" }, color: "#4e6e58", vibe: "Psych rock · #7 Hit", notes: [220.0, 277.2, 329.6, 440.0] },
+      { id: "demo_h_ti8", name: "Elephant", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_lon", name: "Lonerism" }, color: "#4e6e58", vibe: "Glam psych · #8 Hit", notes: [196.0, 246.9, 293.7, 392.0] },
+      { id: "demo_h_ti9", name: "Lost in Yesterday", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Disco psych · #9 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
+      { id: "demo_h_ti10", name: "Mind Mischief", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_lon", name: "Lonerism" }, color: "#4e6e58", vibe: "Psych rock · #10 Hit", notes: [233.1, 293.7, 349.2, 440.0] },
+      { id: "demo_h_ti11", name: "Is It True", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_tsr", name: "The Slow Rush" }, color: "#8a4236", vibe: "Synth groove · #11 Hit", notes: [261.6, 329.6, 392.0, 523.3] },
+      { id: "demo_h_ti12", name: "Yes I'm Changing", artists: [{ id: "da_ti", name: "Tame Impala" }], album: { id: "dal_curr", name: "Currents" }, color: "#6e4b5f", vibe: "Dream psych · #12 Hit", notes: [220.0, 261.6, 329.6, 415.3] }
     ],
     da_rh: [
       { id: "demo_h_rh1", name: "Creep", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_ph", name: "Pablo Honey" }, color: "#7a5338", vibe: "Alt rock · #1 Hit", notes: [196.0, 246.9, 293.7, 392.0] },
       { id: "demo_h_rh2", name: "No Surprises", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_okc", name: "OK Computer" }, color: "#446078", vibe: "Art rock · #2 Hit", notes: [261.6, 329.6, 392.0, 440.0] },
       { id: "demo_h_rh3", name: "Karma Police", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_okc", name: "OK Computer" }, color: "#446078", vibe: "Alt rock · #3 Hit", notes: [220.0, 261.6, 329.6, 392.0] },
       { id: "demo_11", name: "Weird Fishes / Arpeggi", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Art rock · #4 Hit", notes: [246.9, 293.7, 370.0, 440.0] },
-      { id: "demo_12", name: "Reckoner", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Art rock · #5 Hit", notes: [246.9, 329.6, 392.0, 493.9] }
+      { id: "demo_12", name: "Reckoner", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Art rock · #5 Hit", notes: [246.9, 329.6, 392.0, 493.9] },
+      { id: "demo_23", name: "Jigsaw Falling Into Place", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Alt rock · #6 Hit", notes: [246.9, 293.7, 370.0, 440.0] },
+      { id: "demo_h_rh7", name: "Exit Music (For a Film)", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_okc", name: "OK Computer" }, color: "#446078", vibe: "Art rock · #7 Hit", notes: [196.0, 246.9, 311.1, 392.0] },
+      { id: "demo_h_rh8", name: "High and Dry", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_bends", name: "The Bends" }, color: "#5e4b40", vibe: "Alt rock · #8 Hit", notes: [220.0, 277.2, 329.6, 440.0] },
+      { id: "demo_h_rh9", name: "Paranoid Android", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_okc", name: "OK Computer" }, color: "#446078", vibe: "Prog rock · #9 Hit", notes: [233.1, 293.7, 349.2, 466.2] },
+      { id: "demo_h_rh10", name: "Fake Plastic Trees", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_bends", name: "The Bends" }, color: "#5e4b40", vibe: "Alt rock · #10 Hit", notes: [220.0, 261.6, 329.6, 415.3] },
+      { id: "demo_h_rh11", name: "All I Need", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_inrain", name: "In Rainbows" }, color: "#965432", vibe: "Art rock · #11 Hit", notes: [207.7, 261.6, 311.1, 392.0] },
+      { id: "demo_h_rh12", name: "Everything In Its Right Place", artists: [{ id: "da_rh", name: "Radiohead" }], album: { id: "dal_kida", name: "Kid A" }, color: "#4c5460", vibe: "Electronic art · #12 Hit", notes: [261.6, 311.1, 392.0, 523.3] }
     ],
     da_fo: [
       { id: "demo_17", name: "Pink + White", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Neo-soul · #1 Hit", notes: [220.0, 277.2, 329.6, 415.3] },
       { id: "demo_16", name: "Nights", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Alt R&B · #2 Hit", notes: [261.6, 311.1, 392.0, 523.3] },
       { id: "demo_h_fo3", name: "Thinkin Bout You", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "R&B · #3 Hit", notes: [246.9, 293.7, 370.0, 493.9] },
       { id: "demo_24", name: "Self Control", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "R&B ballad · #4 Hit", notes: [207.7, 261.6, 311.1, 415.3] },
-      { id: "demo_h_fo5", name: "Lost", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "Alt R&B · #5 Hit", notes: [261.6, 329.6, 392.0, 493.9] }
+      { id: "demo_h_fo5", name: "Lost", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "Alt R&B · #5 Hit", notes: [261.6, 329.6, 392.0, 493.9] },
+      { id: "demo_h_fo6", name: "Ivy", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Indie R&B · #6 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
+      { id: "demo_h_fo7", name: "Chanel", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_chanel", name: "Chanel (Single)" }, color: "#506478", vibe: "Alt R&B · #7 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
+      { id: "demo_h_fo8", name: "White Ferrari", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Ambient soul · #8 Hit", notes: [196.0, 246.9, 293.7, 392.0] },
+      { id: "demo_h_fo9", name: "Pyramids", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "Synth R&B · #9 Hit", notes: [233.1, 293.7, 349.2, 466.2] },
+      { id: "demo_h_fo10", name: "Novacane", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_nu", name: "nostalgia, ULTRA" }, color: "#804e32", vibe: "Alt R&B · #10 Hit", notes: [220.0, 277.2, 329.6, 415.3] },
+      { id: "demo_h_fo11", name: "Super Rich Kids", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_co", name: "channel ORANGE" }, color: "#9c562c", vibe: "Neo-soul · #11 Hit", notes: [261.6, 329.6, 392.0, 523.3] },
+      { id: "demo_h_fo12", name: "Solo", artists: [{ id: "da_fo", name: "Frank Ocean" }], album: { id: "dal_blonde", name: "Blonde" }, color: "#3b6e52", vibe: "Organ soul · #12 Hit", notes: [207.7, 261.6, 311.1, 415.3] }
     ],
     da_am: [
       { id: "demo_18", name: "Do I Wanna Know?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Indie rock · #1 Hit", notes: [196.0, 233.1, 293.7, 392.0] },
       { id: "demo_h_am2", name: "505", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_fwn", name: "Favourite Worst Nightmare" }, color: "#504658", vibe: "Indie rock · #2 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
       { id: "demo_h_am3", name: "Why'd You Only Call Me When You're High?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Indie rock · #3 Hit", notes: [233.1, 293.7, 349.2, 466.2] },
       { id: "demo_h_am4", name: "R U Mine?", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Garage rock · #4 Hit", notes: [207.7, 246.9, 329.6, 415.3] },
-      { id: "demo_h_am5", name: "Fluorescent Adolescent", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_fwn", name: "Favourite Worst Nightmare" }, color: "#504658", vibe: "Indie rock · #5 Hit", notes: [246.9, 311.1, 370.0, 493.9] }
+      { id: "demo_h_am5", name: "Fluorescent Adolescent", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_fwn", name: "Favourite Worst Nightmare" }, color: "#504658", vibe: "Indie rock · #5 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
+      { id: "demo_h_am6", name: "I Wanna Be Yours", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Slow rock · #6 Hit", notes: [220.0, 261.6, 329.6, 440.0] },
+      { id: "demo_h_am7", name: "Arabella", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Psychedelic rock · #7 Hit", notes: [196.0, 246.9, 293.7, 392.0] },
+      { id: "demo_h_am8", name: "Snap Out of It", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Indie pop · #8 Hit", notes: [246.9, 311.1, 370.0, 493.9] },
+      { id: "demo_h_am9", name: "Knee Socks", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_am", name: "AM" }, color: "#3c4654", vibe: "Desert rock · #9 Hit", notes: [207.7, 261.6, 311.1, 415.3] },
+      { id: "demo_h_am10", name: "I Bet You Look Good on the Dancefloor", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_wpst", name: "Whatever People Say I Am..." }, color: "#60584c", vibe: "Garage punk · #10 Hit", notes: [261.6, 329.6, 392.0, 523.3] },
+      { id: "demo_h_am11", name: "Mardy Bum", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_wpst", name: "Whatever People Say I Am..." }, color: "#60584c", vibe: "Indie rock · #11 Hit", notes: [246.9, 293.7, 370.0, 440.0] },
+      { id: "demo_h_am12", name: "When the Sun Goes Down", artists: [{ id: "da_am", name: "Arctic Monkeys" }], album: { id: "dal_wpst", name: "Whatever People Say I Am..." }, color: "#60584c", vibe: "Post-punk · #12 Hit", notes: [220.0, 277.2, 329.6, 440.0] }
     ]
   };
 
@@ -1186,6 +1221,8 @@
     showStatus(`Released "${name}" — next match returns to normal rotation.`, false, true);
   }
 
+  let h2hPrefetching = false;
+
   function nextMatch(forcedFirstId = null) {
     stopDemoAudio();
     if (battleMode === "h2h") {
@@ -1198,6 +1235,17 @@
         return;
       }
       if (h2hState.idx >= h2hState.rounds.length) {
+        if (
+          h2hState.endless &&
+          !h2hState.finished &&
+          h2hState.cursorA &&
+          h2hState.cursorB &&
+          !h2hState.cursorA.exhausted &&
+          !h2hState.cursorB.exhausted
+        ) {
+          loadMoreH2hEndlessThenAdvance();
+          return;
+        }
         h2hState.finished = true;
         currentPair = null;
         renderH2hSummary();
@@ -1211,6 +1259,19 @@
       document.getElementById("arenaContainer").classList.remove("hidden");
       renderH2hScoreboard();
       renderArena();
+
+      if (
+        h2hState.endless &&
+        !h2hState.finished &&
+        h2hState.rounds.length - h2hState.idx <= 3 &&
+        !h2hPrefetching &&
+        h2hState.cursorA &&
+        h2hState.cursorB &&
+        !h2hState.cursorA.exhausted &&
+        !h2hState.cursorB.exhausted
+      ) {
+        prefetchMoreH2hEndless();
+      }
       return;
     }
 
@@ -1451,66 +1512,186 @@
     document.getElementById("h2hArtistBSelect").value = h2hArtistsList[j].id;
   }
 
-  async function fetchArtistTopSongsOrdered(artist, maxCount) {
-    if (isDemoMode) {
-      const list = DEMO_H2H_CATALOG[artist.id] || [];
-      return list
-        .filter(t => !isSongBlocked({ id: t.id, artistIds: [artist.id], primaryArtistId: artist.id }))
-        .slice(0, maxCount)
-        .map(t => ({ ...t, type: "track", isDemo: true }));
-    }
+  let h2hSeriesSeq = 0;
 
-    const collectCleanHits = (rawTracks) => {
-      const seenKeys = new Set();
-      const primary = [];
-      const secondary = [];
-      const targetName = artist.name.toLowerCase();
+  function createH2hCursor(artist) {
+    return {
+      id: artist.id,
+      name: artist.name,
+      triedTopTracks: false,
+      offset: 0,
+      exhausted: false,
+      seenKeys: [],
+      tracks: []
+    };
+  }
 
-      for (const t of rawTracks) {
+  async function fetchNextH2hArtistTracks(cursor, targetMinLength) {
+    if (!cursor || cursor.exhausted || cursor.tracks.length >= targetMinLength) return;
+    const seen = new Set(cursor.seenKeys || []);
+
+    const pushCleanTracks = (rawTracks, includeVariants = false) => {
+      const targetName = cursor.name.toLowerCase();
+      const sortedRaw = rawTracks.some(t => typeof t?.popularity === "number")
+        ? [...rawTracks].sort((a, b) => (b?.popularity ?? -1) - (a?.popularity ?? -1))
+        : rawTracks;
+
+      let added = 0;
+      for (const t of sortedRaw) {
         if (!t || !t.id || (t.type && t.type !== "track")) continue;
         const artistIds = (t.artists || []).map(a => a.id).filter(Boolean);
         const matchesArtist =
-          artistIds.includes(artist.id) ||
+          artistIds.includes(cursor.id) ||
           (t.artists || []).some(a => a.name && a.name.toLowerCase() === targetName);
         if (!matchesArtist) continue;
         if (isSongBlocked({ id: t.id, artistIds, primaryArtistId: artistIds[0] })) continue;
+        if (!includeVariants && isNoisyTrackVariant(t.name)) continue;
 
-        const key = normalizeTitleKey(t.name) || t.id;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
+        const titleKey = normalizeTitleKey(t.name) || t.id;
+        if (seen.has(t.id) || seen.has(titleKey)) continue;
 
-        if (isNoisyTrackVariant(t.name)) secondary.push(t);
-        else primary.push(t);
+        seen.add(t.id);
+        seen.add(titleKey);
+        const songId = ensureTrackInState(t);
+        if (songId) {
+          cursor.tracks.push(songId);
+          added += 1;
+        }
       }
-
-      const merged = [...primary, ...secondary];
-      if (merged.some(t => typeof t.popularity === "number")) {
-        merged.sort((a, b) => (b.popularity ?? -1) - (a.popularity ?? -1));
-      }
-      return merged.slice(0, maxCount);
+      cursor.seenKeys = Array.from(seen);
+      return added;
     };
 
-    // 1. Try /artists/{id}/top-tracks when available
-    if (artist.id && !String(artist.id).startsWith("lib_") && !String(artist.id).startsWith("top_") && !String(artist.id).startsWith("local_")) {
-      try {
-        const data = await spotifyFetch(`https://api.spotify.com/v1/artists/${encodeURIComponent(artist.id)}/top-tracks?market=from_token`);
-        const hits = collectCleanHits(data.tracks || []);
-        if (hits.length >= Math.min(2, maxCount)) return hits;
-      } catch {
-        // Removed on 2026 Development-Mode apps; fall back cleanly to popularity-ordered search
+    if (isDemoMode) {
+      const demoTracks = (DEMO_H2H_CATALOG[cursor.id] || []).map(t => ({ ...t, type: "track", isDemo: true }));
+      pushCleanTracks(demoTracks, true);
+      cursor.exhausted = true;
+      return;
+    }
+
+    // 1. Try /artists/{id}/top-tracks once when available
+    if (!cursor.triedTopTracks) {
+      cursor.triedTopTracks = true;
+      if (
+        cursor.id &&
+        !String(cursor.id).startsWith("lib_") &&
+        !String(cursor.id).startsWith("top_") &&
+        !String(cursor.id).startsWith("local_")
+      ) {
+        try {
+          const data = await spotifyFetch(`https://api.spotify.com/v1/artists/${encodeURIComponent(cursor.id)}/top-tracks?market=from_token`);
+          pushCleanTracks(data.tracks || [], false);
+        } catch {
+          // Removed on 2026 Development-Mode apps; continue with popularity-ordered search
+        }
       }
     }
 
-    // 2. Catalog Search fallback (ordered by Spotify hit relevance / popularity, limit=10 max per request)
-    const rawPool = [];
-    for (const offset of [0, 10]) {
-      const q = encodeURIComponent(`artist:"${artist.name}"`);
-      const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${offset}`);
-      rawPool.push(...(data.tracks?.items || []));
-      if (collectCleanHits(rawPool).length >= maxCount || (data.tracks?.items || []).length < 10) break;
+    // 2. Page downward through Spotify catalog search (limit=10 max per request)
+    let dryPages = 0;
+    while (!cursor.exhausted && cursor.tracks.length < targetMinLength && cursor.offset < 990 && dryPages < 4) {
+      const q = encodeURIComponent(`artist:"${cursor.name}"`);
+      const data = await spotifyFetch(`https://api.spotify.com/v1/search?q=${q}&type=track&limit=10&offset=${cursor.offset}`);
+      const items = data.tracks?.items || [];
+      cursor.offset += 10;
+
+      if (items.length === 0) {
+        cursor.exhausted = true;
+        break;
+      }
+
+      const added = pushCleanTracks(items, false);
+      if (added === 0) dryPages += 1;
+      else dryPages = 0;
+
+      if (items.length < 10 || cursor.offset >= 990) {
+        cursor.exhausted = true;
+        break;
+      }
     }
 
-    return collectCleanHits(rawPool);
+    if (dryPages >= 4) cursor.exhausted = true;
+  }
+
+  async function appendH2hRounds(targetTotalRounds, expectedSeriesId) {
+    if (!h2hState || h2hState.seriesId !== expectedSeriesId) return 0;
+    const { cursorA, cursorB } = h2hState;
+    await Promise.all([
+      fetchNextH2hArtistTracks(cursorA, targetTotalRounds),
+      fetchNextH2hArtistTracks(cursorB, targetTotalRounds)
+    ]);
+
+    if (!h2hState || h2hState.seriesId !== expectedSeriesId || h2hState.finished) return 0;
+    const maxAvail = Math.min(cursorA.tracks.length, cursorB.tracks.length, targetTotalRounds);
+    let added = 0;
+    for (let i = h2hState.rounds.length; i < maxAvail; i++) {
+      h2hState.rounds.push({
+        roundNum: i + 1,
+        rankA: i + 1,
+        rankB: i + 1,
+        songAId: cursorA.tracks[i],
+        songBId: cursorB.tracks[i],
+        scoreA: null,
+        skipped: false
+      });
+      added += 1;
+    }
+    if (cursorA.tracks.length <= h2hState.rounds.length && cursorA.exhausted) {
+      cursorB.exhausted = cursorB.exhausted;
+    }
+    return added;
+  }
+
+  async function prefetchMoreH2hEndless() {
+    if (!h2hState || !h2hState.endless || h2hState.finished || h2hPrefetching) return;
+    const runSeriesId = h2hState.seriesId;
+    h2hPrefetching = true;
+    try {
+      await appendH2hRounds(h2hState.rounds.length + 10, runSeriesId);
+    } catch {
+      // Quietly handle transient prefetch error; explicit advance will retry or finish
+    } finally {
+      h2hPrefetching = false;
+    }
+  }
+
+  async function loadMoreH2hEndlessThenAdvance() {
+    if (!h2hState || !h2hState.endless || h2hPrefetching) return;
+    const runSeriesId = h2hState.seriesId;
+    h2hPrefetching = true;
+    showStatus("Loading next descending top songs...");
+    try {
+      await appendH2hRounds(h2hState.rounds.length + 10, runSeriesId);
+      hideStatus();
+    } catch (err) {
+      showStatus(`Reached end of available catalog (${err.message}).`, false);
+      if (h2hState && h2hState.seriesId === runSeriesId) {
+        h2hState.cursorA.exhausted = true;
+        h2hState.cursorB.exhausted = true;
+      }
+    } finally {
+      h2hPrefetching = false;
+    }
+
+    if (!h2hState || h2hState.seriesId !== runSeriesId || battleMode !== "h2h") return;
+    if (h2hState.idx >= h2hState.rounds.length) {
+      h2hState.finished = true;
+      currentPair = null;
+      saveState();
+      renderH2hSummary();
+    } else {
+      saveState();
+      nextMatch();
+    }
+  }
+
+  function finishH2hEndlessSeries() {
+    if (!h2hState || h2hState.finished) return;
+    h2hState.rounds = h2hState.rounds.slice(0, h2hState.idx);
+    h2hState.finished = true;
+    currentPair = null;
+    saveState();
+    renderH2hSummary();
   }
 
   async function startH2hSeries() {
@@ -1532,18 +1713,25 @@
       return;
     }
 
-    const maxRounds = parseInt(document.getElementById("h2hRoundsSelect").value, 10) || 10;
+    const roundsRaw = document.getElementById("h2hRoundsSelect").value;
+    const isEndless = roundsRaw === "endless";
+    const initialTarget = isEndless ? 12 : (parseInt(roundsRaw, 10) || 10);
     const startBtn = document.getElementById("startH2hBtn");
     startBtn.disabled = true;
     showStatus(`Loading top hits for ${artistA.name} vs ${artistB.name}...`);
 
+    const runSeriesId = ++h2hSeriesSeq;
+    h2hPrefetching = false;
+
     try {
-      const [tracksA, tracksB] = await Promise.all([
-        fetchArtistTopSongsOrdered(artistA, maxRounds),
-        fetchArtistTopSongsOrdered(artistB, maxRounds)
+      const cursorA = createH2hCursor(artistA);
+      const cursorB = createH2hCursor(artistB);
+      await Promise.all([
+        fetchNextH2hArtistTracks(cursorA, initialTarget),
+        fetchNextH2hArtistTracks(cursorB, initialTarget)
       ]);
 
-      const count = Math.min(tracksA.length, tracksB.length, maxRounds);
+      const count = Math.min(cursorA.tracks.length, cursorB.tracks.length, initialTarget);
       if (count < 1) {
         showStatus("Could not find enough playable hits for one of the selected artists.", true);
         return;
@@ -1551,27 +1739,22 @@
 
       const rounds = [];
       for (let i = 0; i < count; i++) {
-        const songAId = ensureTrackInState(tracksA[i]);
-        const songBId = ensureTrackInState(tracksB[i]);
-        if (songAId && songBId) {
-          rounds.push({
-            roundNum: rounds.length + 1,
-            rankA: i + 1,
-            rankB: i + 1,
-            songAId,
-            songBId,
-            scoreA: null,
-            skipped: false
-          });
-        }
-      }
-
-      if (rounds.length < 1) {
-        showStatus("Could not initialize H2H rounds.", true);
-        return;
+        rounds.push({
+          roundNum: i + 1,
+          rankA: i + 1,
+          rankB: i + 1,
+          songAId: cursorA.tracks[i],
+          songBId: cursorB.tracks[i],
+          scoreA: null,
+          skipped: false
+        });
       }
 
       h2hState = {
+        seriesId: runSeriesId,
+        endless: isEndless,
+        cursorA,
+        cursorB,
         artistAId: artistA.id,
         artistAName: artistA.name,
         artistBId: artistB.id,
@@ -1604,12 +1787,20 @@
     document.getElementById("h2hScoreA").textContent = h2hState.scoreA;
     document.getElementById("h2hScoreB").textContent = h2hState.scoreB;
 
+    const finishBtn = document.getElementById("h2hFinishBtn");
     const labelEl = document.getElementById("h2hRoundLabel");
     if (h2hState.finished) {
+      if (finishBtn) finishBtn.classList.add("hidden");
       labelEl.textContent = `Final · ${h2hState.rounds.length} Rounds${h2hState.ties ? ` (${h2hState.ties} tied)` : ""}`;
     } else {
       const r = h2hState.rounds[h2hState.idx];
-      labelEl.textContent = `Round ${r.roundNum} of ${h2hState.rounds.length} · #${r.rankA} Most Played vs #${r.rankB} Most Played`;
+      if (h2hState.endless) {
+        if (finishBtn) finishBtn.classList.remove("hidden");
+        labelEl.textContent = `Endless · Round ${r.roundNum} · #${r.rankA} Most Played vs #${r.rankB} Most Played`;
+      } else {
+        if (finishBtn) finishBtn.classList.add("hidden");
+        labelEl.textContent = `Round ${r.roundNum} of ${h2hState.rounds.length} · #${r.rankA} Most Played vs #${r.rankB} Most Played`;
+      }
     }
   }
 
@@ -1627,27 +1818,29 @@
       bannerTitle = `🤝 Draw: ${h2hState.scoreA}–${h2hState.scoreB}`;
     }
 
-    const roundsHtml = h2hState.rounds.map(r => {
-      const sA = state.songs[r.songAId];
-      const sB = state.songs[r.songBId];
-      const clsA = r.scoreA === 1 ? "won" : "";
-      const clsB = r.scoreA === 0 ? "won" : "";
-      const mid = r.skipped ? "Skip" : (r.scoreA === 0.5 ? "Tie" : (r.scoreA === 1 ? "◀" : "▶"));
-      return `
-        <div class="h2h-round-item">
-          <span class="mono muted">#${r.rankA}</span>
-          <span class="h2h-round-song ${clsA}" title="${esc(sA?.name || "")}">${esc(sA?.name || "—")}</span>
-          <span class="mono small muted">${mid}</span>
-          <span class="h2h-round-song right ${clsB}" title="${esc(sB?.name || "")}">${esc(sB?.name || "—")}</span>
-        </div>
-      `;
-    }).join("");
+    const roundsHtml = h2hState.rounds.length
+      ? h2hState.rounds.map(r => {
+          const sA = state.songs[r.songAId];
+          const sB = state.songs[r.songBId];
+          const clsA = r.scoreA === 1 ? "won" : "";
+          const clsB = r.scoreA === 0 ? "won" : "";
+          const mid = r.skipped ? "Skip" : (r.scoreA === 0.5 ? "Tie" : (r.scoreA === 1 ? "◀" : "▶"));
+          return `
+            <div class="h2h-round-item">
+              <span class="mono muted">#${r.rankA}</span>
+              <span class="h2h-round-song ${clsA}" title="${esc(sA?.name || "")}">${esc(sA?.name || "—")}</span>
+              <span class="mono small muted">${mid}</span>
+              <span class="h2h-round-song right ${clsB}" title="${esc(sB?.name || "")}">${esc(sB?.name || "—")}</span>
+            </div>
+          `;
+        }).join("")
+      : `<p class="small muted">No rounds completed yet.</p>`;
 
     const summaryEl = document.getElementById("h2hSummaryCard");
     summaryEl.innerHTML = `
       <div class="h2h-winner-banner">
         <h2>${bannerTitle}</h2>
-        <p class="small muted">${h2hState.rounds.length} top hits compared · Every vote also updated global Elo</p>
+        <p class="small muted">${h2hState.rounds.length} top hits compared${h2hState.endless ? " (Endless Descending)" : ""} · Every vote also updated global Elo</p>
       </div>
       <div class="h2h-rounds-list">${roundsHtml}</div>
       <div class="flex-between" style="gap:8px;">
@@ -3652,6 +3845,7 @@
     sessionBattles = 0;
     battleMode = "pool";
     h2hState = null;
+    h2hPrefetching = false;
     cachedTopArtistNames = null;
     h2hArtistsList = [];
 
@@ -3679,6 +3873,7 @@
   function exitToLoginView() {
     stopDemoAudio();
     pinnedSongId = null;
+    h2hPrefetching = false;
     renderCalibrationBanner();
     if (!isDemoMode) {
       const cid = getAuth().clientId || "";
@@ -3741,8 +3936,10 @@
     document.getElementById("releasePinnedBtn").addEventListener("click", releasePinnedSong);
     document.getElementById("h2hRandomPairBtn").addEventListener("click", pickRandomH2hPair);
     document.getElementById("startH2hBtn").addEventListener("click", startH2hSeries);
+    document.getElementById("h2hFinishBtn").addEventListener("click", finishH2hEndlessSeries);
     document.getElementById("h2hResetBtn").addEventListener("click", () => {
       h2hState = null;
+      h2hPrefetching = false;
       currentPair = null;
       updateH2hUiState();
     });
