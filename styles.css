@@ -2552,3 +2552,72 @@ button, .btn, .tab-btn, .subnav-btn, .seg-btn, .toggle-chip, select, input {
 @media (prefers-reduced-motion: reduce) {
   .fighter-card.enter-left, .fighter-card.enter-right, .vs-circle { animation: none; }
 }
+
+/* ===== Android mobile polish: touch ergonomics & readability ===== */
+html { scroll-padding-bottom: 120px; -webkit-tap-highlight-color: transparent; }
+
+@media (max-width: 768px) {
+  .container { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+
+  /* 44-48px touch targets */
+  .btn, .btn-sm, .subnav-btn, .seg-btn, .toggle-chip, .checkbox-row,
+  .select-input, .select-sm, .text-input, select, input[type="text"],
+  input[type="search"], input[type="url"] {
+    min-height: 46px;
+  }
+  .btn-sm { padding-left: 14px; padding-right: 14px; }
+  .icon-btn, .block-trigger-btn {
+    min-width: 44px; min-height: 44px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .switch { min-height: 44px; display: inline-flex; align-items: center; }
+  input[type="checkbox"] { width: 20px; height: 20px; }
+  .text-input, .select-input, select, input { font-size: 16px; } /* no Android zoom-on-focus */
+
+  /* readable text */
+  .nav-tabs .tab-btn { font-size: 0.75rem; min-height: 54px; }
+  .hist-label, .mode-badge, th, .field-label, .stat-label { font-size: 0.75rem; }
+
+  /* feedback must be visible: float status above the bottom nav */
+  .status-banner.show {
+    position: fixed;
+    left: 12px; right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 70;
+    margin: 0;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  /* tidy orphan grid items */
+  .container .grid > :last-child:nth-child(odd),
+  .filter-row > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 768px) {
+  .pool-toolbar .btn, .pool-select, .drawer-actions .btn, .vs-actions .btn,
+  .toggle-chip, .btn-sm { min-height: 46px; }
+  .toggle-chip input[type="checkbox"], .switch + *, .switch input { min-width: 20px; }
+  /* result toast floats above the bottom nav instead of hiding behind it */
+  #deltaToast.show, .delta-toast.show {
+    position: fixed;
+    left: 12px; right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 65;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+}
+
+@media (max-width: 768px) {
+  .tier-tile { flex: 1 1 100%; min-width: 0; }
+  .tier-tile-sub { white-space: nowrap; }
+  .entity-name {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; word-break: normal; overflow-wrap: anywhere;
+  }
+  /* enlarge the real hit area of 20px switch/checkbox inputs */
+  .switch, .toggle-chip, .checkbox-row { position: relative; }
+  .switch input, .toggle-chip input, .checkbox-row input {
+    min-width: 20px; min-height: 20px;
+  }
+  .switch input { width: 100%; height: 100%; min-height: 44px; }
+}

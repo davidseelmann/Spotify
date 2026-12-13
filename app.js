@@ -3286,7 +3286,8 @@
         </div>
       `;
 
-    const stakesText = blind ? (side === "A" ? "← / A" : "→ / D") : `${fmtDelta(winGain)} / ${fmtDelta(lossDrop)}`;
+    const isTouch = window.matchMedia("(hover: none), (max-width: 768px)").matches;
+    const stakesText = blind ? (isTouch ? "Blind" : (side === "A" ? "← / A" : "→ / D")) : `${fmtDelta(winGain)} / ${fmtDelta(lossDrop)}`;
 
     el.innerHTML = `
       <div class="track-header" ${song.isDemo ? "" : 'style="justify-content:flex-end"'}>
@@ -3306,7 +3307,7 @@
       <div class="elo-row">${eloRowHtml}</div>
       ${playerHtml}
       <button class="btn btn-primary pick-btn" type="button" data-pick="${side}">
-        <span>Choose This Song (${side === "A" ? "←" : "→"})</span>
+        <span>Choose This Song${isTouch ? "" : ` (${side === "A" ? "←" : "→"})`}</span>
         <span class="pick-stakes">${esc(stakesText)}</span>
       </button>
     `;
@@ -3589,9 +3590,7 @@
                 ? `<div class="small muted">${x.ratedSongsCount} songs (top ${x.topSongsCount} avg)</div>`
                 : type === "album"
                   ? `<div class="small muted">${x.ratedSongsCount} rated songs</div>`
-                  : x.streak >= 3
-                    ? `<div class="small muted">${x.streak} win streak</div>`
-                    : "";
+                  : `<div class="small muted">${x.artistNames ? esc(x.artistNames) : ""}${x.streak >= 3 ? ` · ${x.streak} win streak` : ""}</div>`;
 
               return `
                 <tr>
@@ -4629,7 +4628,7 @@
     const dateStr = new Date().toISOString().slice(0, 10);
     ctx.fillStyle = "#8a97a8";
     ctx.font = `500 22px Inter, sans-serif`;
-    ctx.fillText(`${userTag}${modelLabel} · ${state.totalBattles} battles · ${dateStr}`, pad, 136);
+    ctx.fillText(`${userTag}${modelLabel} · ${state.totalBattles} ${state.totalBattles === 1 ? "battle" : "battles"} · ${dateStr}`, pad, 136);
 
     // Subtle divider
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
