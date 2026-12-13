@@ -3289,13 +3289,13 @@
     const stakesText = blind ? (side === "A" ? "← / A" : "→ / D") : `${fmtDelta(winGain)} / ${fmtDelta(lossDrop)}`;
 
     el.innerHTML = `
-      <div class="track-header">
-        ${renderCoverHtml(song, "cover-art")}
+      <div class="track-header" ${song.isDemo ? "" : 'style="justify-content:flex-end"'}>
+        ${song.isDemo ? `${renderCoverHtml(song, "cover-art")}
         <div class="track-meta">
           <div class="track-title" title="${esc(song.name)}">${titleHtml}</div>
           <div class="track-artist" title="${esc(song.artistNames)}">${esc(song.artistNames)}</div>
           <div class="track-album" title="${esc(song.albumName)}">${esc(song.albumName)}</div>
-        </div>
+        </div>` : ""}
         <button class="block-trigger-btn" type="button" data-block-open="${esc(song.id)}" title="Block song or artist forever" aria-label="Block ${esc(song.name)} or artist forever">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9"/>
