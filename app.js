@@ -3311,8 +3311,16 @@
       </button>
     `;
 
-    el.querySelector(".pick-btn").addEventListener("click", () => {
-      el.classList.add("winner-flash");
+    // Blurred cover glow + entrance animation
+    if (song.image) el.style.setProperty("--cover", `url("${String(song.image).replace(/"/g, "%22")}")`);
+    else el.style.removeProperty("--cover");
+    el.style.setProperty("--tint", song.color || (side === "A" ? "#1db954" : "#d946ef"));
+    el.classList.remove("enter-left", "enter-right");
+    void el.offsetWidth;
+    el.classList.add(side === "A" ? "enter-left" : "enter-right");
+
+    el.querySelector(".pick-btn").addEventListener("click", e => {
+      burstConfetti(e.clientX, e.clientY, side === "A" ? "#1db954" : "#d946ef");
       recordBattle(side === "A" ? 1 : 0);
     });
 
@@ -3325,6 +3333,26 @@
     if (playBtn) {
       const playerCard = el.querySelector(".demo-player");
       playBtn.addEventListener("click", () => toggleDemoAudio(song.id, playerCard));
+    }
+  }
+
+  function burstConfetti(x, y, color) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!x && !y) { x = window.innerWidth / 2; y = window.innerHeight / 2; }
+    const colors = [color, "#ffffff", "#e8b339", "#38bdf8"];
+    for (let i = 0; i < 22; i++) {
+      const p = document.createElement("span");
+      p.className = "confetti-bit";
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 50 + Math.random() * 110;
+      p.style.left = x + "px";
+      p.style.top = y + "px";
+      p.style.background = colors[i % colors.length];
+      p.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+      p.style.setProperty("--dy", Math.sin(ang) * dist - 40 + "px");
+      p.style.setProperty("--rot", Math.random() * 540 - 270 + "deg");
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 800);
     }
   }
 
@@ -4325,6 +4353,7 @@
     // OAuth callback & session restore
     await handleCallbackIfPresent();
     const token = await getValidToken();
+    const savedSession = readSession();
     if (token) {
       enterAppView({ demo: false });
       try {
@@ -4332,6 +4361,91 @@
       } catch (err) {
         showStatus(err.message, true);
       }
+      if (savedSession && !savedSession.demo) restoreSession(savedSession);
+    } else if (savedSession && savedSession.demo) {
+      enterAppView({ demo: true });
+      restoreSession(savedSession);
+    }
+    sessionReady = true;
+    setInterval(persistSession, 1500);
+    window.addEventListener("beforeunload", persistSession);
+    document.addEventListener("visibilitychange", persistSession);
+  }
+
+  // =========================================================
+  // SESSION PERSISTENCE (restore battle screen after reload)
+  // =========================================================
+  const LS_SESSION = "spotify_elo_arena_session_v1";
+  let sessionReady = false;
+
+  function readSession() {
+    try { return JSON.parse(localStorage.getItem(LS_SESSION) || "null"); } catch { return null; }
+  }
+
+  function persistSession() {
+    if (!sessionReady) return;
+    try {
+      if (document.getElementById("appView").classList.contains("hidden")) {
+        localStorage.removeItem(LS_SESSION);
+        return;
+      }
+      const activeTab = document.querySelector(".tab-btn.active")?.dataset.tab || "battle";
+      localStorage.setItem(LS_SESSION, JSON.stringify({
+        demo: isDemoMode,
+        tab: activeTab,
+        rankKind: currentRankingKind,
+        battleMode,
+        activePool,
+        currentPair,
+        pinnedSongId,
+        recentPairs,
+        recentTrackIds,
+        sessionBattles,
+        h2hState,
+        source: document.getElementById("sourceSelect")?.value || "",
+        h2hA: document.getElementById("h2hArtistASelect")?.value || "",
+        h2hB: document.getElementById("h2hArtistBSelect")?.value || ""
+      }));
+    } catch { /* storage full: ignore */ }
+  }
+
+  function restoreSession(s) {
+    try {
+      activePool = (s.activePool || []).filter(id => state.songs[id] && !isSongBlocked(state.songs[id]));
+      recentPairs = s.recentPairs || [];
+      recentTrackIds = s.recentTrackIds || [];
+      sessionBattles = s.sessionBattles || 0;
+      pinnedSongId = s.pinnedSongId && state.songs[s.pinnedSongId] ? s.pinnedSongId : null;
+      h2hState = s.h2hState || null;
+      const src = document.getElementById("sourceSelect");
+      if (src && s.source && [...src.options].some(o => o.value === s.source)) src.value = s.source;
+
+      if (s.battleMode === "h2h") {
+        switchBattleMode("h2h");
+        const a = document.getElementById("h2hArtistASelect");
+        const b = document.getElementById("h2hArtistBSelect");
+        if (!h2hState) {
+          if (a && s.h2hA && [...a.options].some(o => o.value === s.h2hA)) a.value = s.h2hA;
+          if (b && s.h2hB && [...b.options].some(o => o.value === s.h2hB)) b.value = s.h2hB;
+        }
+      } else {
+        switchBattleMode("pool", { skipMatch: true });
+        const p = s.currentPair;
+        const ok = Array.isArray(p) && p.every(id => state.songs[id] && !isSongBlocked(state.songs[id]));
+        if (ok && activePool.length >= 2) {
+          currentPair = [p[0], p[1]];
+          document.getElementById("arenaEmpty").classList.add("hidden");
+          document.getElementById("arenaContainer").classList.remove("hidden");
+          renderCalibrationBanner();
+          renderArena();
+        } else if (activePool.length >= 2) {
+          nextMatch();
+        }
+        updatePoolMeta();
+      }
+      switchTab(s.tab === "rankings" ? (s.rankKind || "songs") : (s.tab || "battle"));
+    } catch (err) {
+      console.warn("Session restore failed", err);
     }
   }
 
